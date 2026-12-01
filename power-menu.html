@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="power-menu-page">
+    <main class="power-menu" role="dialog" aria-label="Меню питания">
+      <header class="profile">
+        <div class="user-avatar" aria-hidden="true">
+          <img id="user-photo" class="user-photo" alt="" hidden />
+          <span id="user-initials" class="user-initials">?</span>
+        </div>
+        <div class="profile-copy">
+          <strong id="user-name" class="user-name">Загрузка...</strong>
+          <span id="user-type" class="user-type user-type-unavailable">
+            Проверка учётной записи
+          </span>
+        </div>
+        <button
+          id="close-menu"
+          class="close-menu"
+          type="button"
+          aria-label="Закрыть меню"
+          title="Закрыть"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m18 6-12 12M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <p id="menu-status" class="menu-status" role="status" aria-live="polite"></p>
+
+      <section class="power-actions" aria-label="Действия">
+        <button class="power-action" type="button" data-action="lock">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="10" width="16" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            <path d="M12 14v3" />
+          </svg>
+          <span>Заблокировать</span>
+        </button>
+        <button class="power-action" type="button" data-action="sleep">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+          </svg>
+          <span>Спящий режим</span>
+        </button>
+        <button class="power-action" type="button" data-action="hibernate">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+            <path d="m9 4 3 2 3-2M9 20l3-2 3 2" />
+          </svg>
+          <span>Гибернация</span>
+        </button>
+        <div class="action-divider"></div>
+        <button class="power-action" type="button" data-action="signout">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+          </svg>
+          <span>Выйти из системы</span>
+        </button>
+        <button class="power-action" type="button" data-action="restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 7v5h-5" />
+            <path d="M4.9 9A8 8 0 0 1 19 6l1 1M4 17v-5h5" />
+            <path d="M19.1 15A8 8 0 0 1 5 18l-1-1" />
+          </svg>
+          <span>Перезагрузить</span>
+        </button>
+        <button class="power-action power-action-danger" type="button" data-action="shutdown">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2v10" />
+            <path d="M7.05 4.93a9 9 0 1 0 9.9 0" />
+          </svg>
+          <span>Выключить</span>
+        </button>
+      </section>
+
+      <section
+        id="confirmation"
+        class="confirmation"
+        role="alertdialog"
+        aria-labelledby="confirmation-message"
+        hidden
+      >
+        <p id="confirmation-message"></p>
+        <div class="confirmation-actions">
+          <button id="cancel-action" class="confirmation-button" type="button">
+            Отмена
+          </button>
+          <button
+            id="confirm-action"
+            class="confirmation-button confirmation-button-danger"
+            type="button"
+          >
+            Подтвердить
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const userPhoto = document.querySelector('#user-photo');
+      const userInitials = document.querySelector('#user-initials');
+      const userName = document.querySelector('#user-name');
+      const userType = document.querySelector('#user-type');
+      const menuStatus = document.querySelector('#menu-status');
+      const confirmation = document.querySelector('#confirmation');
+      const confirmationMessage = document.querySelector(
+        '#confirmation-message',
+      );
+      const confirmAction = document.querySelector('#confirm-action');
+      const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
+      let blurCloseTimeoutId = null;
+      let isMenuVisible = true;
+      const userProfileScript = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$account = Get-CimInstance -ClassName Win32_UserAccount -Filter "SID='$sid'" | Select-Object -First 1
+$displayName = $account.FullName
+if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
+$pictureKeyPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\AccountPicture\Users\$sid"
+$picture = Get-ItemProperty -LiteralPath $pictureKeyPath -ErrorAction SilentlyContinue
+$picturePath = $null
+if ($picture) {
+  foreach ($size in @(1080, 448, 192, 96, 40, 32)) {
+    $candidate = $picture.PSObject.Properties["Image$size"].Value
+    if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $picturePath = $candidate; break }
+  }
+}
+if (-not $picturePath) {
+  $pictureFolder = Join-Path $env:APPDATA 'Microsoft\Windows\AccountPictures'
+  if (Test-Path -LiteralPath $pictureFolder) {
+    $picturePath = Get-ChildItem -LiteralPath $pictureFolder -File |
+      Sort-Object LastWriteTime -Descending |
+      Select-Object -First 1 -ExpandProperty FullName
+  }
+}
+$photoDataUrl = $null
+if ($picturePath) {
+  $extension = [System.IO.Path]::GetExtension($picturePath).ToLowerInvariant()
+  $mimeType = switch ($extension) {
+    '.png' { 'image/png' }
+    '.jpg' { 'image/jpeg' }
+    '.jpeg' { 'image/jpeg' }
+    '.bmp' { 'image/bmp' }
+    default { $null }
+  }
+  $pictureFile = Get-Item -LiteralPath $picturePath
+  if ($mimeType -and $pictureFile.Length -le 5242880) {
+    $bytes = [System.IO.File]::ReadAllBytes($picturePath)
+    $photoDataUrl = "data:$mimeType;base64,$([Convert]::ToBase64String($bytes))"
+  }
+}
+[pscustomobject]@{ displayName = $displayName.Trim(); photoDataUrl = $photoDataUrl } | ConvertTo-Json -Compress
+`.trim().replace(/\r\n/g, '\n');
+      const dangerousActions = new Set([
+        'hibernate',
+        'signout',
+        'restart',
+        'shutdown',
+      ]);
+      const actionLabels = {
+        lock: 'заблокировать компьютер',
+        sleep: 'перевести компьютер в спящий режим',
+        hibernate: 'перевести компьютер в режим гибернации',
+        signout: 'выйти из учётной записи',
+        restart: 'перезагрузить компьютер',
+        shutdown: 'выключить компьютер',
+      };
+      const commands = {
+        lock: {
+          program: 'rundll32.exe',
+          args: ['user32.dll,LockWorkStation'],
+        },
+        sleep: {
+          program: 'rundll32.exe',
+          args: ['powrprof.dll,SetSuspendState', '0,1,0'],
+        },
+        hibernate: { program: 'shutdown.exe', args: ['/h'] },
+        signout: { program: 'shutdown.exe', args: ['/l'] },
+        restart: { program: 'shutdown.exe', args: ['/r', '/t', '0'] },
+        shutdown: { program: 'shutdown.exe', args: ['/s', '/t', '0'] },
+      };
+
+      let pendingAction = null;
+
+      function getInitials(name) {
+        return name
+          .split(/[._\s-]+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map(part => part[0])
+          .join('')
+          .toUpperCase();
+      }
+
+      function encodePowerShellScript(script) {
+        const bytes = new Uint8Array(script.length * 2);
+        for (let index = 0; index < script.length; index += 1) {
+          const code = script.charCodeAt(index);
+          bytes[index * 2] = code & 0xff;
+          bytes[index * 2 + 1] = code >> 8;
+        }
+
+        return btoa(String.fromCharCode(...bytes));
+      }
+
+      userPhoto.addEventListener('error', () => {
+        console.error('Failed to display the Windows account picture.');
+        userPhoto.hidden = true;
+        userInitials.hidden = false;
+      });
+
+      async function loadUserDetails() {
+        try {
+          const [identity, groups] = await Promise.all([
+            zebar.shellExec('whoami.exe'),
+            zebar.shellExec('whoami.exe', ['/groups']),
+          ]);
+
+          if (identity.code !== 0 || groups.code !== 0) {
+            throw new Error(identity.stderr || groups.stderr || 'whoami failed');
+          }
+
+          const account = identity.stdout.trim().split('\\').pop();
+          if (!account) throw new Error('Windows account name is empty');
+
+          const isAdmin = groups.stdout.includes('S-1-5-32-544');
+          userType.textContent = isAdmin
+            ? 'Администратор'
+            : 'Стандартный пользователь';
+          userType.classList.remove('user-type-unavailable');
+          userType.classList.add(isAdmin ? 'user-type-admin' : 'user-type-standard');
+
+          let displayName = account;
+          try {
+            const profileResult = await zebar.shellExec('powershell.exe', [
+              '-NoProfile',
+              '-NonInteractive',
+              '-EncodedCommand',
+              encodePowerShellScript(userProfileScript),
+            ]);
+            if (profileResult.code !== 0) {
+              throw new Error(
+                profileResult.stderr ||
+                  `PowerShell exited with code ${profileResult.code}`,
+              );
+            }
+
+            const profile = JSON.parse(profileResult.stdout);
+            if (typeof profile.displayName === 'string') {
+              displayName = profile.displayName.trim() || account;
+            }
+            if (typeof profile.photoDataUrl === 'string') {
+              userPhoto.src = profile.photoDataUrl;
+              userPhoto.hidden = false;
+              userInitials.hidden = true;
+            }
+          } catch (error) {
+            console.error('Failed to read the Windows profile:', error);
+            menuStatus.textContent =
+              'Не удалось прочитать полное имя и фото профиля Windows.';
+            menuStatus.classList.add('menu-status-error');
+          }
+
+          userName.textContent = displayName;
+          userInitials.textContent = getInitials(displayName);
+        } catch (error) {
+          console.error('Failed to read the Windows account:', error);
+          userName.textContent = 'Не удалось определить пользователя';
+          userType.textContent = 'Информация недоступна';
+          userType.classList.remove('user-type-admin', 'user-type-standard');
+          userType.classList.add('user-type-unavailable');
+          menuStatus.textContent = 'Не удалось загрузить данные учётной записи.';
+          menuStatus.classList.add('menu-status-error');
+        }
+      }
+
+      async function setMenuVisibility(visible) {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (visible) {
+            await widgetWindow.show();
+          } else {
+            await widgetWindow.hide();
+          }
+          isMenuVisible = visible;
+          menuStatus.textContent = '';
+        } catch (error) {
+          console.error('Failed to change power menu visibility:', error);
+          menuStatus.textContent = `Не удалось ${visible ? 'показать' : 'скрыть'} меню: ${String(error)}`;
+          menuStatus.classList.add('menu-status-error');
+        }
+      }
+
+      function reportMenuState(requestId) {
+        powerMenuChannel.postMessage({
+          type: 'state',
+          requestId,
+          visible: isMenuVisible,
+        });
+      }
+
+      function cancelBlurClose() {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+          blurCloseTimeoutId = null;
+        }
+      }
+
+      async function executeAction(actionName) {
+        const command = commands[actionName];
+        if (!command) return;
+
+        menuStatus.textContent = `Выполняется: ${actionLabels[actionName]}...`;
+        menuStatus.classList.remove('menu-status-error');
+
+        try {
+          const result = await zebar.shellExec(command.program, command.args);
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr || `Command exited with code ${result.code}`,
+            );
+          }
+
+          await setMenuVisibility(false);
+        } catch (error) {
+          console.error(`Failed to ${actionName}:`, error);
+          menuStatus.textContent = `Не удалось ${actionLabels[actionName]}.`;
+          menuStatus.classList.add('menu-status-error');
+        }
+      }
+
+      document
+        .querySelector('.power-actions')
+        .addEventListener('click', event => {
+          const button = event.target.closest('button[data-action]');
+          if (!button) return;
+
+          const actionName = button.dataset.action;
+          if (dangerousActions.has(actionName)) {
+            pendingAction = actionName;
+            confirmationMessage.textContent = `Вы уверены, что хотите ${actionLabels[actionName]}?`;
+            confirmAction.textContent =
+              actionName === 'shutdown'
+                ? 'Выключить'
+                : actionName === 'restart'
+                  ? 'Перезагрузить'
+                  : 'Продолжить';
+            confirmation.hidden = false;
+            confirmAction.focus();
+            return;
+          }
+
+          executeAction(actionName);
+        });
+
+      document.querySelector('#cancel-action').addEventListener('click', () => {
+        pendingAction = null;
+        confirmation.hidden = true;
+      });
+
+      confirmAction.addEventListener('click', () => {
+        const actionName = pendingAction;
+        pendingAction = null;
+        confirmation.hidden = true;
+        if (actionName) executeAction(actionName);
+      });
+
+      document
+        .querySelector('#close-menu')
+        .addEventListener('click', () => setMenuVisibility(false));
+      powerMenuChannel.addEventListener('message', event => {
+        if (event.data?.type === 'query') {
+          reportMenuState(event.data.requestId);
+        } else if (event.data?.type === 'cancel-blur-close') {
+          cancelBlurClose();
+        } else if (
+          event.data?.type === 'set-visibility' &&
+          typeof event.data.visible === 'boolean'
+        ) {
+          setMenuVisibility(event.data.visible);
+        } else if (event.data?.type === 'toggle') {
+          setMenuVisibility(!isMenuVisible).then(() => {
+            if (typeof event.data.requestId === 'string') {
+              powerMenuChannel.postMessage({
+                type: 'toggle-ack',
+                requestId: event.data.requestId,
+              });
+            }
+          });
+        }
+      });
+
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuVisibility(false);
+      });
+
+      window.addEventListener('blur', () => {
+        cancelBlurClose();
+        blurCloseTimeoutId = setTimeout(async () => {
+          blurCloseTimeoutId = null;
+          if (document.hasFocus()) return;
+
+          if (isMenuVisible) {
+            await setMenuVisibility(false);
+          }
+        }, 120);
+      });
+      window.addEventListener('focus', cancelBlurClose);
+
+      loadUserDetails();
+    </script>
+  </body>
+</html>

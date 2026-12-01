@@ -62,16 +62,47 @@ button {
   gap: 12px;
 }
 
-.brand {
+.power-menu-toggle {
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   color: var(--bg);
   background: var(--green);
-  border-radius: 7px;
-  font-size: 14px;
-  font-weight: 800;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.power-menu-toggle:hover {
+  background: var(--aqua);
+}
+
+.power-menu-toggle.has-error {
+  color: #2d353b;
+  background: #e67e80;
+}
+
+.power-menu-toggle:active {
+  transform: scale(0.94);
+}
+
+.power-menu-toggle:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.power-menu-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .workspaces {
@@ -147,4 +178,258 @@ button {
   border-left: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.power-menu-page {
+  padding: 8px;
+}
+
+.power-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 22px 14px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow:
+    inset 0 2px 8px rgb(0 0 0 / 32%),
+    inset 0 -1px 0 rgb(255 255 255 / 4%);
+}
+
+.profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-avatar {
+  display: grid;
+  flex: 0 0 120px;
+  width: 120px;
+  height: 120px;
+  place-items: center;
+  color: var(--bg);
+  background: var(--green);
+  border: 2px solid rgb(211 198 170 / 22%);
+  border-radius: 50%;
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.user-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.user-photo[hidden],
+.user-initials[hidden] {
+  display: none;
+}
+
+.profile-copy {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: center;
+}
+
+.user-name {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-type {
+  padding: 3px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+.user-type-admin {
+  color: var(--bg);
+  background: var(--yellow);
+}
+
+.user-type-standard {
+  color: var(--bg);
+  background: var(--green);
+}
+
+.user-type-unavailable {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.close-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.close-menu:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.close-menu svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.menu-status {
+  margin: 8px 12px 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.menu-status:empty {
+  display: none;
+}
+
+.menu-status-error {
+  color: #e67e80;
+}
+
+.power-actions {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(36px, 1fr)) auto repeat(3, minmax(36px, 1fr));
+  gap: 2px;
+  margin: 20px 12px 0;
+  padding: 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.power-action {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 11px;
+  gap: 11px;
+  color: var(--fg);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.power-action svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--blue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.power-action:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.power-action-danger svg {
+  stroke: #e67e80;
+}
+
+.power-action-danger:hover {
+  color: #e67e80;
+}
+
+.action-divider {
+  height: 1px;
+  margin: 5px 3px;
+  background: var(--border);
+}
+
+.confirmation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+
+.confirmation[hidden] {
+  display: none;
+}
+
+.confirmation p {
+  margin: 0 0 20px;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmation-button {
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--fg);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.confirmation-button:hover {
+  background: var(--bg-hover);
+}
+
+.confirmation-button-danger {
+  color: var(--bg);
+  background: #e67e80;
+  border-color: #e67e80;
+  font-weight: 700;
+}
+
+.confirmation-button-danger:hover {
+  background: #f08a8c;
 }

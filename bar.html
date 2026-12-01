@@ -8,7 +8,6 @@
   <body>
     <main class="bar">
       <section class="left">
-        <div class="brand" aria-label="Canopy">C</div>
         <div id="workspaces" class="workspaces" aria-label="Workspaces"></div>
       </section>
 
@@ -22,6 +21,19 @@
           <span id="memory" class="metric-value">--</span>
         </div>
         <time id="clock" class="clock">Loading...</time>
+        <button
+          id="power-menu-toggle"
+          class="power-menu-toggle"
+          type="button"
+          aria-label="Открыть меню питания"
+          aria-haspopup="dialog"
+          title="Меню питания"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2v10" />
+            <path d="M7.05 4.93a9 9 0 1 0 9.9 0" />
+          </svg>
+        </button>
       </section>
     </main>
 
@@ -39,6 +51,36 @@
       const cpuValue = document.querySelector('#cpu');
       const memoryValue = document.querySelector('#memory');
       const clock = document.querySelector('#clock');
+      const powerMenuToggle = document.querySelector('#power-menu-toggle');
+      const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
+      let powerMenuRequestId = 0;
+      let isHandlingPowerMenuClick = false;
+
+      function toggleExistingPowerMenu() {
+        const requestId = `${Date.now()}-${++powerMenuRequestId}`;
+
+        return new Promise(resolve => {
+          const onMessage = event => {
+            if (
+              event.data?.type !== 'toggle-ack' ||
+              event.data.requestId !== requestId
+            ) {
+              return;
+            }
+
+            clearTimeout(timeoutId);
+            powerMenuChannel.removeEventListener('message', onMessage);
+            resolve(true);
+          };
+          const timeoutId = setTimeout(() => {
+            powerMenuChannel.removeEventListener('message', onMessage);
+            resolve(false);
+          }, 80);
+
+          powerMenuChannel.addEventListener('message', onMessage);
+          powerMenuChannel.postMessage({ type: 'toggle', requestId });
+        });
+      }
 
       function render() {
         const output = providers.outputMap;
@@ -71,6 +113,31 @@
           providers.outputMap.glazewm?.runCommand(
             `focus --workspace ${button.dataset.workspace}`,
           );
+        }
+      });
+
+      powerMenuToggle.addEventListener('click', async () => {
+        if (isHandlingPowerMenuClick) return;
+        isHandlingPowerMenuClick = true;
+
+        try {
+          powerMenuChannel.postMessage({ type: 'cancel-blur-close' });
+          const menuHandledClick = await toggleExistingPowerMenu();
+          if (menuHandledClick) {
+            powerMenuToggle.classList.remove('has-error');
+            powerMenuToggle.title = 'Меню питания';
+            return;
+          }
+
+          await zebar.startWidgetPreset('Power Menu', 'Power menu');
+          powerMenuToggle.classList.remove('has-error');
+          powerMenuToggle.title = 'Меню питания';
+        } catch (error) {
+          console.error('Failed to open the power menu:', error);
+          powerMenuToggle.classList.add('has-error');
+          powerMenuToggle.title = `Не удалось открыть меню питания: ${String(error)}`;
+        } finally {
+          isHandlingPowerMenuClick = false;
         }
       });
 
