@@ -126,7 +126,7 @@ $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $account = Get-CimInstance -ClassName Win32_UserAccount -Filter "SID='$sid'" | Select-Object -First 1
 $displayName = $account.FullName
 if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
-$pictureKeyPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\AccountPicture\Users\$sid"
+$pictureKeyPath = "HKLM:\Software\Microsoft\Windows\CurrentVersion\AccountPicture\Users\$sid"
 $picture = Get-ItemProperty -LiteralPath $pictureKeyPath -ErrorAction SilentlyContinue
 $picturePath = $null
 if ($picture) {
@@ -153,7 +153,7 @@ if ($picturePath) {
     '.bmp' { 'image/bmp' }
     default { $null }
   }
-  $pictureFile = Get-Item -LiteralPath $picturePath
+  $pictureFile = [System.IO.FileInfo]::new($picturePath)
   if ($mimeType -and $pictureFile.Length -le 5242880) {
     $bytes = [System.IO.File]::ReadAllBytes($picturePath)
     $photoDataUrl = "data:$mimeType;base64,$([Convert]::ToBase64String($bytes))"
