@@ -23,7 +23,7 @@
             <circle cx="19" cy="12" r="1.5" />
           </svg>
         </button>
-        <div id="workspaces" class="workspaces" aria-label="Workspaces"></div>
+        <div id="workspaces" class="workspaces" aria-label="Рабочие столы"></div>
       </section>
 
       <section class="center">
@@ -36,17 +36,17 @@
           title="Календарь"
           data-default-title="Календарь"
         >
-          <time id="clock" class="clock">Loading...</time>
+          <time id="clock" class="clock">Загрузка...</time>
         </button>
       </section>
 
-      <section class="right" aria-label="System status">
+      <section class="right" aria-label="Состояние системы">
         <div class="metric">
-          <span class="metric-label cpu-label">CPU</span>
+          <span class="metric-label cpu-label">ЦП</span>
           <span id="cpu" class="metric-value">--</span>
         </div>
         <div class="metric">
-          <span class="metric-label memory-label">RAM</span>
+          <span class="metric-label memory-label">ОЗУ</span>
           <span id="memory" class="metric-value">--</span>
         </div>
         <button
@@ -73,7 +73,11 @@
         glazewm: { type: 'glazewm' },
         cpu: { type: 'cpu' },
         memory: { type: 'memory' },
-        date: { type: 'date', formatting: 'EEE d MMM t' },
+        date: {
+          type: 'date',
+          formatting: 'EEE dd.MM.yy HH:mm:ss',
+          locale: 'ru',
+        },
       });
 
       const workspaceList = document.querySelector('#workspaces');
