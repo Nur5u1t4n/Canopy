@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="home-menu-page">
+    <main class="home-menu" role="dialog" aria-label="Quick access folders">
+      <nav class="home-folder-list" aria-label="User folders">
+        <button
+          id="home-folder"
+          class="home-folder"
+          type="button"
+          data-folder="shell:UsersFilesFolder"
+          data-label="Home"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 10 9-7 9 7" />
+            <path d="M5 9v12h14V9M9 21v-7h6v7" />
+          </svg>
+          <span id="home-folder-name">Home</span>
+        </button>
+        <button
+          class="home-folder"
+          type="button"
+          data-folder="shell:Personal"
+          data-label="Documents"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3h8l4 4v14H6z" />
+            <path d="M14 3v5h5M9 13h6M9 17h6" />
+          </svg>
+          <span>Documents</span>
+        </button>
+        <button
+          class="home-folder"
+          type="button"
+          data-folder="shell:Downloads"
+          data-label="Downloads"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5" />
+            <path d="M5 17v4h14v-4" />
+          </svg>
+          <span>Downloads</span>
+        </button>
+        <button
+          class="home-folder"
+          type="button"
+          data-folder="shell:My Pictures"
+          data-label="Pictures"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="8.5" cy="9" r="1.5" />
+            <path d="m21 15-5-5L5 20" />
+          </svg>
+          <span>Pictures</span>
+        </button>
+        <button
+          class="home-folder"
+          type="button"
+          data-folder="shell:My Music"
+          data-label="Music"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
+          <span>Music</span>
+        </button>
+        <button
+          class="home-folder"
+          type="button"
+          data-folder="shell:My Video"
+          data-label="Videos"
+        >
+          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m10 9 5 3-5 3z" />
+          </svg>
+          <span>Videos</span>
+        </button>
+      </nav>
+      <p id="home-menu-status" class="home-menu-status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
+      const menuStatus = document.querySelector('#home-menu-status');
+      const homeFolder = document.querySelector('#home-folder');
+      const homeFolderName = document.querySelector('#home-folder-name');
+      let blurCloseTimeoutId = null;
+      let isMenuVisible = true;
+
+      async function loadHomeFolderName() {
+        try {
+          const identity = await zebar.shellExec('whoami.exe');
+          if (identity.code !== 0) {
+            throw new Error(identity.stderr || 'whoami failed');
+          }
+
+          const userName = identity.stdout.trim().split('\\').pop();
+          if (!userName) throw new Error('Windows account name is empty');
+
+          homeFolderName.textContent = userName;
+          homeFolder.dataset.label = userName;
+        } catch (error) {
+          console.error('Failed to read the Windows account name:', error);
+          menuStatus.textContent = 'Не удалось определить имя пользователя.';
+          menuStatus.title = String(error);
+          menuStatus.classList.add('home-menu-status-error');
+        }
+      }
+
+      async function setMenuVisibility(visible) {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (visible) {
+            await widgetWindow.show();
+          } else {
+            await widgetWindow.hide();
+          }
+          isMenuVisible = visible;
+          menuStatus.textContent = '';
+          menuStatus.title = '';
+          menuStatus.classList.remove('home-menu-status-error');
+          return true;
+        } catch (error) {
+          console.error('Failed to change home menu visibility:', error);
+          menuStatus.textContent = 'Не удалось изменить видимость меню папок.';
+          menuStatus.classList.add('home-menu-status-error');
+          return false;
+        }
+      }
+
+      async function openFolder(path, label) {
+        menuStatus.textContent = '';
+        menuStatus.title = '';
+        menuStatus.classList.remove('home-menu-status-error');
+
+        try {
+          const result = await zebar.shellExec('explorer.exe', [path]);
+          if (result.code !== 0) {
+            console.warn(`Explorer returned code ${result.code} while opening ${label}:`, result.stderr);
+          }
+          await setMenuVisibility(false);
+        } catch (error) {
+          console.error(`Failed to open ${label}:`, error);
+          menuStatus.textContent = `Не удалось открыть ${label}.`;
+          menuStatus.title = String(error);
+          menuStatus.classList.add('home-menu-status-error');
+        }
+      }
+
+      document.querySelector('.home-folder-list').addEventListener('click', event => {
+        const button = event.target.closest('button[data-folder]');
+        if (button) openFolder(button.dataset.folder, button.dataset.label);
+      });
+
+      homeMenuChannel.addEventListener('message', event => {
+        if (event.data?.type === 'cancel-blur-close') {
+          if (blurCloseTimeoutId !== null) {
+            clearTimeout(blurCloseTimeoutId);
+            blurCloseTimeoutId = null;
+          }
+        } else if (event.data?.type === 'toggle') {
+          const requestId = event.data.requestId;
+          if (typeof requestId === 'string') {
+            homeMenuChannel.postMessage({ type: 'toggle-ack', requestId });
+          }
+
+          setMenuVisibility(!isMenuVisible).then(success => {
+            if (typeof requestId === 'string') {
+              homeMenuChannel.postMessage({
+                type: 'toggle-result',
+                requestId,
+                success,
+              });
+            }
+          });
+        }
+      });
+
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuVisibility(false);
+      });
+
+      window.addEventListener('blur', () => {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+        }
+        blurCloseTimeoutId = setTimeout(async () => {
+          blurCloseTimeoutId = null;
+          if (document.hasFocus()) return;
+
+          if (isMenuVisible) await setMenuVisibility(false);
+        }, 120);
+      });
+
+      window.addEventListener('focus', () => {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+          blurCloseTimeoutId = null;
+        }
+      });
+
+      loadHomeFolderName();
+    </script>
+  </body>
+</html>

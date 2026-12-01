@@ -8,6 +8,21 @@
   <body>
     <main class="bar">
       <section class="left">
+        <button
+          id="home-menu-toggle"
+          class="home-menu-toggle"
+          type="button"
+          aria-label="Открыть меню папок"
+          aria-haspopup="dialog"
+          title="Меню папок"
+          data-default-title="Меню папок"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="19" cy="12" r="1.5" />
+          </svg>
+        </button>
         <div id="workspaces" class="workspaces" aria-label="Workspaces"></div>
       </section>
 
@@ -28,6 +43,7 @@
           aria-label="Открыть меню питания"
           aria-haspopup="dialog"
           title="Меню питания"
+          data-default-title="Меню питания"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2v10" />
@@ -51,22 +67,24 @@
       const cpuValue = document.querySelector('#cpu');
       const memoryValue = document.querySelector('#memory');
       const clock = document.querySelector('#clock');
+      const homeMenuToggle = document.querySelector('#home-menu-toggle');
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
+      const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
-      let powerMenuRequestId = 0;
-      let isHandlingPowerMenuClick = false;
+      let menuRequestId = 0;
+      const handlingMenuToggles = new WeakSet();
       const powerMenuAckTimeoutMs = 100;
       const powerMenuResultTimeoutMs = 2000;
 
-      function toggleExistingPowerMenu() {
-        const requestId = `${Date.now()}-${++powerMenuRequestId}`;
+      function toggleExistingMenu(channel) {
+        const requestId = `${Date.now()}-${++menuRequestId}`;
 
         return new Promise(resolve => {
           let acknowledged = false;
           let timeoutId;
           const finish = result => {
             clearTimeout(timeoutId);
-            powerMenuChannel.removeEventListener('message', onMessage);
+            channel.removeEventListener('message', onMessage);
             resolve(result);
           };
           const onMessage = event => {
@@ -89,13 +107,49 @@
             }
           };
 
-          powerMenuChannel.addEventListener('message', onMessage);
+          channel.addEventListener('message', onMessage);
           timeoutId = setTimeout(
             () => finish({ acknowledged: false, success: false }),
             powerMenuAckTimeoutMs,
           );
-          powerMenuChannel.postMessage({ type: 'toggle', requestId });
+          channel.postMessage({ type: 'toggle', requestId });
         });
+      }
+
+      async function toggleMenu(
+        button,
+        channel,
+        widgetName,
+        presetName,
+        menuLabel,
+      ) {
+        if (handlingMenuToggles.has(button)) return;
+        handlingMenuToggles.add(button);
+
+        try {
+          channel.postMessage({ type: 'cancel-blur-close' });
+          const toggleResult = await toggleExistingMenu(channel);
+          if (toggleResult.acknowledged) {
+            if (toggleResult.success) {
+              button.classList.remove('has-error');
+              button.title = button.dataset.defaultTitle;
+            } else {
+              button.classList.add('has-error');
+              button.title = `Не удалось изменить видимость ${menuLabel}`;
+            }
+            return;
+          }
+
+          await zebar.startWidgetPreset(widgetName, presetName);
+          button.classList.remove('has-error');
+          button.title = button.dataset.defaultTitle;
+        } catch (error) {
+          console.error(`Failed to open ${menuLabel}:`, error);
+          button.classList.add('has-error');
+          button.title = `Не удалось открыть ${menuLabel}: ${String(error)}`;
+        } finally {
+          handlingMenuToggles.delete(button);
+        }
       }
 
       function render() {
@@ -132,36 +186,24 @@
         }
       });
 
-      powerMenuToggle.addEventListener('click', async () => {
-        if (isHandlingPowerMenuClick) return;
-        isHandlingPowerMenuClick = true;
-
-        try {
-          powerMenuChannel.postMessage({ type: 'cancel-blur-close' });
-          const toggleResult = await toggleExistingPowerMenu();
-          if (toggleResult.acknowledged) {
-            if (toggleResult.success) {
-              powerMenuToggle.classList.remove('has-error');
-              powerMenuToggle.title = 'Меню питания';
-            } else {
-              powerMenuToggle.classList.add('has-error');
-              powerMenuToggle.title =
-                'Не удалось изменить видимость меню питания';
-            }
-            return;
-          }
-
-          await zebar.startWidgetPreset('Power Menu', 'Power menu');
-          powerMenuToggle.classList.remove('has-error');
-          powerMenuToggle.title = 'Меню питания';
-        } catch (error) {
-          console.error('Failed to open the power menu:', error);
-          powerMenuToggle.classList.add('has-error');
-          powerMenuToggle.title = `Не удалось открыть меню питания: ${String(error)}`;
-        } finally {
-          isHandlingPowerMenuClick = false;
-        }
-      });
+      homeMenuToggle.addEventListener('click', () =>
+        toggleMenu(
+          homeMenuToggle,
+          homeMenuChannel,
+          'Home Menu',
+          'Home menu',
+          'меню папок',
+        ),
+      );
+      powerMenuToggle.addEventListener('click', () =>
+        toggleMenu(
+          powerMenuToggle,
+          powerMenuChannel,
+          'Power Menu',
+          'Power menu',
+          'меню питания',
+        ),
+      );
 
       providers.onOutput(render);
       render();

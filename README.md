@@ -4,7 +4,9 @@ A minimal Zebar bar and power menu, styled with the dark Everforest palette.
 The bar shows GlazeWM workspaces, CPU and memory usage, and the current date
 and time. Its power menu opens from the right edge, shows the current Windows
 account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
-actions.
+actions. The home menu on the left opens common user folders.
+Its home-folder shortcut is labelled with the current Windows login name.
+The bar reserves the top edge so maximized windows do not cover it.
 The menu closes when it loses focus, such as when you click the desktop or
 another application.
 
@@ -36,6 +38,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Zebar loads the Canopy Bar and displays workspaces, CPU, memory, and time.
 - [ ] The power menu opens, toggles, closes with Escape, and closes on blur.
 - [ ] Repeated clicks do not create duplicate power-menu windows.
+- [ ] The home menu opens and its folder shortcuts open the expected locations.
+- [ ] Maximized windows leave the Canopy Bar visible at the top edge.
 - [ ] The account name and picture load, or initials appear as a fallback.
 - [ ] Lock works; hibernate, sign-out, restart, and shutdown show confirmation.
 - [ ] Test sleep and other power actions only after saving open work.
