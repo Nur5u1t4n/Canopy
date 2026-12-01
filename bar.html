@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="bar">
+      <section class="left">
+        <div class="brand" aria-label="Canopy">C</div>
+        <div id="workspaces" class="workspaces" aria-label="Workspaces"></div>
+      </section>
+
+      <section class="right" aria-label="System status">
+        <div class="metric">
+          <span class="metric-label cpu-label">CPU</span>
+          <span id="cpu" class="metric-value">--</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label memory-label">RAM</span>
+          <span id="memory" class="metric-value">--</span>
+        </div>
+        <time id="clock" class="clock">Loading...</time>
+      </section>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const providers = zebar.createProviderGroup({
+        glazewm: { type: 'glazewm' },
+        cpu: { type: 'cpu' },
+        memory: { type: 'memory' },
+        date: { type: 'date', formatting: 'EEE d MMM t' },
+      });
+
+      const workspaceList = document.querySelector('#workspaces');
+      const cpuValue = document.querySelector('#cpu');
+      const memoryValue = document.querySelector('#memory');
+      const clock = document.querySelector('#clock');
+
+      function render() {
+        const output = providers.outputMap;
+
+        workspaceList.replaceChildren();
+        for (const workspace of output.glazewm?.currentWorkspaces ?? []) {
+          const button = document.createElement('button');
+          button.className = 'workspace';
+          button.textContent = workspace.displayName ?? workspace.name;
+          button.dataset.workspace = workspace.name;
+          button.setAttribute(
+            'aria-current',
+            workspace.hasFocus ? 'true' : 'false',
+          );
+          if (workspace.hasFocus) button.classList.add('focused');
+          if (workspace.isDisplayed) button.classList.add('displayed');
+          workspaceList.append(button);
+        }
+
+        cpuValue.textContent =
+          output.cpu == null ? '--' : `${Math.round(output.cpu.usage)}%`;
+        memoryValue.textContent =
+          output.memory == null ? '--' : `${Math.round(output.memory.usage)}%`;
+        clock.textContent = output.date?.formatted ?? 'Loading...';
+      }
+
+      workspaceList.addEventListener('click', event => {
+        const button = event.target.closest('button[data-workspace]');
+        if (button) {
+          providers.outputMap.glazewm?.runCommand(
+            `focus --workspace ${button.dataset.workspace}`,
+          );
+        }
+      });
+
+      providers.onOutput(render);
+      render();
+    </script>
+  </body>
+</html>
