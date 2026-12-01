@@ -49,6 +49,22 @@
           <span class="metric-label memory-label">ОЗУ</span>
           <span id="memory" class="metric-value">--</span>
         </div>
+        <div
+          id="integrated-gpu"
+          class="metric gpu-metric"
+          title="Встроенный графический процессор"
+        >
+          <span class="metric-label gpu-integrated-label">ВГП</span>
+          <span id="gpu-integrated-value" class="metric-value">--</span>
+        </div>
+        <div
+          id="discrete-gpu"
+          class="metric gpu-metric"
+          title="Дискретный графический процессор"
+        >
+          <span class="metric-label gpu-discrete-label">ДГП</span>
+          <span id="gpu-discrete-value" class="metric-value">--</span>
+        </div>
         <button
           id="power-menu-toggle"
           class="power-menu-toggle"
@@ -83,6 +99,10 @@
       const workspaceList = document.querySelector('#workspaces');
       const cpuValue = document.querySelector('#cpu');
       const memoryValue = document.querySelector('#memory');
+      const integratedGpuMetric = document.querySelector('#integrated-gpu');
+      const integratedGpuValue = document.querySelector('#gpu-integrated-value');
+      const discreteGpuMetric = document.querySelector('#discrete-gpu');
+      const discreteGpuValue = document.querySelector('#gpu-discrete-value');
       const clock = document.querySelector('#clock');
       const homeMenuToggle = document.querySelector('#home-menu-toggle');
       const calendarToggle = document.querySelector('#calendar-toggle');
@@ -94,6 +114,98 @@
       const handlingMenuToggles = new WeakSet();
       const powerMenuAckTimeoutMs = 100;
       const powerMenuResultTimeoutMs = 2000;
+      const gpuRefreshIntervalMs = 3000;
+      let gpuAdapters = null;
+      let isGpuPollInProgress = false;
+      let lastGpuPollError = null;
+
+      async function runGpuMonitor(mode) {
+        const result = await zebar.shellExec('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\gpu-metrics.ps1') -Mode ${mode}`,
+        ]);
+        if (result.code !== 0) {
+          throw new Error(result.stderr || `GPU monitor exited with code ${result.code}`);
+        }
+
+        return JSON.parse(result.stdout);
+      }
+
+      function asArray(value) {
+        if (Array.isArray(value)) return value;
+        return value == null ? [] : [value];
+      }
+
+      function renderGpuMetric(metric, valueElement, adapter, usage, label) {
+        if (!adapter) {
+          metric.title = `${label}: адаптер не найден`;
+          valueElement.textContent = '--';
+          return;
+        }
+
+        const formattedUsage =
+          usage == null ? '--' : `${Math.round(usage)}%`;
+        metric.title = `${label}: ${adapter.name} — ${formattedUsage}`;
+        valueElement.textContent = formattedUsage;
+      }
+
+      async function updateGpuUsage() {
+        if (isGpuPollInProgress) return;
+        isGpuPollInProgress = true;
+
+        try {
+          if (gpuAdapters === null) {
+            const adapters = asArray(await runGpuMonitor('adapters'))
+              .filter(adapter => adapter.vendorId !== 5140 && (adapter.flags & 2) === 0)
+              .sort(
+                (first, second) =>
+                  first.dedicatedVideoMemory - second.dedicatedVideoMemory,
+              );
+            if (adapters.length < 2) {
+              throw new Error('Не удалось определить обе видеокарты');
+            }
+
+            gpuAdapters = {
+              integrated: adapters[0],
+              discrete: adapters[adapters.length - 1],
+            };
+          }
+
+          const readings = asArray(await runGpuMonitor('usage'));
+          const usageByAdapter = new Map(
+            readings.map(reading => [reading.luid, reading.utilization]),
+          );
+          renderGpuMetric(
+            integratedGpuMetric,
+            integratedGpuValue,
+            gpuAdapters.integrated,
+            usageByAdapter.get(gpuAdapters.integrated.luid),
+            'Встроенный графический процессор',
+          );
+          renderGpuMetric(
+            discreteGpuMetric,
+            discreteGpuValue,
+            gpuAdapters.discrete,
+            usageByAdapter.get(gpuAdapters.discrete.luid),
+            'Дискретный графический процессор',
+          );
+          lastGpuPollError = null;
+        } catch (error) {
+          const message = String(error);
+          integratedGpuValue.textContent = '--';
+          discreteGpuValue.textContent = '--';
+          integratedGpuMetric.title = `Не удалось получить данные: ${message}`;
+          discreteGpuMetric.title = `Не удалось получить данные: ${message}`;
+          if (lastGpuPollError !== message) {
+            console.error('Failed to read GPU usage:', error);
+            lastGpuPollError = message;
+          }
+        } finally {
+          isGpuPollInProgress = false;
+        }
+      }
 
       function toggleExistingMenu(channel) {
         const requestId = `${Date.now()}-${++menuRequestId}`;
@@ -235,6 +347,8 @@
 
       providers.onOutput(render);
       render();
+      updateGpuUsage();
+      setInterval(updateGpuUsage, gpuRefreshIntervalMs);
     </script>
   </body>
 </html>
