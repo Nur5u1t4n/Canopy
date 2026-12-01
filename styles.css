@@ -236,11 +236,79 @@ button:focus-visible {
   color: var(--blue);
 }
 
+.gpu-integrated-label {
+  color: var(--aqua);
+}
+
+.gpu-discrete-label {
+  color: var(--green);
+}
+
 .metric-value {
   min-width: 27px;
   color: var(--fg);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.gpu-tooltip-page {
+  padding: 8px;
+}
+
+.gpu-tooltip {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 12px;
+  visibility: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 35%),
+    inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+
+.gpu-tooltip.gpu-tooltip-visible {
+  visibility: visible;
+}
+
+.gpu-tooltip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gpu-tooltip-label {
+  overflow: hidden;
+  color: var(--aqua);
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gpu-tooltip-discrete .gpu-tooltip-label {
+  color: var(--green);
+}
+
+.gpu-tooltip-usage {
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gpu-tooltip-name {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .power-menu-page {

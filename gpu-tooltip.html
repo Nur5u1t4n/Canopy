@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="gpu-tooltip-page">
+    <main id="gpu-tooltip" class="gpu-tooltip" role="tooltip">
+      <header class="gpu-tooltip-header">
+        <span id="gpu-tooltip-label" class="gpu-tooltip-label"></span>
+        <span id="gpu-tooltip-usage" class="gpu-tooltip-usage"></span>
+      </header>
+      <div id="gpu-tooltip-name" class="gpu-tooltip-name"></div>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const channel = new BroadcastChannel('canopy-gpu-tooltip');
+      const tooltip = document.querySelector('#gpu-tooltip');
+      const label = document.querySelector('#gpu-tooltip-label');
+      const name = document.querySelector('#gpu-tooltip-name');
+      const usage = document.querySelector('#gpu-tooltip-usage');
+      let isVisible = true;
+
+      async function setTooltipVisibility(visible) {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (visible) {
+            await widgetWindow.show();
+          } else {
+            await widgetWindow.hide();
+          }
+          tooltip.classList.toggle('gpu-tooltip-visible', visible);
+          isVisible = visible;
+          return true;
+        } catch (error) {
+          console.error('Failed to change GPU tooltip visibility:', error);
+          return false;
+        }
+      }
+
+      channel.addEventListener('message', event => {
+        if (event.data?.type === 'show') {
+          label.textContent = event.data.label;
+          name.textContent = event.data.adapterName;
+          usage.textContent =
+            event.data.utilization == null
+              ? '--'
+              : `${Math.round(event.data.utilization)}%`;
+          tooltip.classList.toggle(
+            'gpu-tooltip-discrete',
+            event.data.label === 'Дискретный графический процессор',
+          );
+
+          setTooltipVisibility(true).then(success => {
+            if (typeof event.data.requestId === 'string') {
+              channel.postMessage({
+                type: 'show-ack',
+                requestId: event.data.requestId,
+                success,
+              });
+            }
+          });
+        } else if (event.data?.type === 'hide' && isVisible) {
+          setTooltipVisibility(false);
+        }
+      });
+
+      tooltip.addEventListener('pointerenter', () => {
+        channel.postMessage({ type: 'pointer-enter' });
+      });
+      tooltip.addEventListener('pointerleave', () => {
+        channel.postMessage({ type: 'pointer-leave' });
+      });
+    </script>
+  </body>
+</html>

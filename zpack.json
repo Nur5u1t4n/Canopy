@@ -117,6 +117,44 @@
       ]
     },
     {
+      "name": "GPU Tooltip",
+      "htmlPath": "./gpu-tooltip.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "GPU tooltip",
+          "anchor": "top_right",
+          "offsetX": "-8px",
+          "offsetY": "44px",
+          "width": "320px",
+          "height": "76px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
       "name": "Calendar",
       "htmlPath": "./calendar.html",
       "zOrder": "top_most",

@@ -52,7 +52,8 @@
         <div
           id="integrated-gpu"
           class="metric gpu-metric"
-          title="Встроенный графический процессор"
+          role="group"
+          aria-label="Встроенный графический процессор"
         >
           <span class="metric-label gpu-integrated-label">ВГП</span>
           <span id="gpu-integrated-value" class="metric-value">--</span>
@@ -60,7 +61,8 @@
         <div
           id="discrete-gpu"
           class="metric gpu-metric"
-          title="Дискретный графический процессор"
+          role="group"
+          aria-label="Дискретный графический процессор"
         >
           <span class="metric-label gpu-discrete-label">ДГП</span>
           <span id="gpu-discrete-value" class="metric-value">--</span>
@@ -109,14 +111,22 @@
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const calendarChannel = new BroadcastChannel('canopy-calendar');
+      const gpuTooltipChannel = new BroadcastChannel('canopy-gpu-tooltip');
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
       let menuRequestId = 0;
       const handlingMenuToggles = new WeakSet();
       const powerMenuAckTimeoutMs = 100;
       const powerMenuResultTimeoutMs = 2000;
       const gpuRefreshIntervalMs = 3000;
+      const gpuTooltipAckTimeoutMs = 150;
+      const gpuTooltipHideDelayMs = 300;
       let gpuAdapters = null;
+      let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
+      let gpuTooltipHideTimeoutId = null;
+      let gpuTooltipStartPromise = null;
+      let hoveredGpuType = null;
+      let gpuTooltipRequestId = 0;
       let lastGpuPollError = null;
 
       async function runGpuMonitor(mode) {
@@ -140,15 +150,102 @@
 
       function renderGpuMetric(metric, valueElement, adapter, usage, label) {
         if (!adapter) {
-          metric.title = `${label}: адаптер не найден`;
+          metric.setAttribute('aria-label', `${label}: адаптер не найден`);
           valueElement.textContent = '--';
           return;
         }
 
         const formattedUsage =
           usage == null ? '--' : `${Math.round(usage)}%`;
-        metric.title = `${label}: ${adapter.name} — ${formattedUsage}`;
+        metric.setAttribute(
+          'aria-label',
+          `${label}: ${adapter.name}, ${formattedUsage}`,
+        );
         valueElement.textContent = formattedUsage;
+      }
+
+      function clearGpuTooltipHideTimeout() {
+        if (gpuTooltipHideTimeoutId !== null) {
+          clearTimeout(gpuTooltipHideTimeoutId);
+          gpuTooltipHideTimeoutId = null;
+        }
+      }
+
+      function scheduleGpuTooltipHide() {
+        clearGpuTooltipHideTimeout();
+        gpuTooltipHideTimeoutId = setTimeout(() => {
+          gpuTooltipHideTimeoutId = null;
+          gpuTooltipChannel.postMessage({ type: 'hide' });
+        }, gpuTooltipHideDelayMs);
+      }
+
+      function showExistingGpuTooltip(details) {
+        const requestId = `${Date.now()}-${++gpuTooltipRequestId}`;
+
+        return new Promise(resolve => {
+          let timeoutId;
+          const finish = success => {
+            clearTimeout(timeoutId);
+            gpuTooltipChannel.removeEventListener('message', onMessage);
+            resolve(success);
+          };
+          const onMessage = event => {
+            if (
+              event.data?.type === 'show-ack' &&
+              event.data.requestId === requestId
+            ) {
+              finish(event.data.success === true);
+            }
+          };
+
+          gpuTooltipChannel.addEventListener('message', onMessage);
+          timeoutId = setTimeout(
+            () => finish(null),
+            gpuTooltipAckTimeoutMs,
+          );
+          gpuTooltipChannel.postMessage({
+            type: 'show',
+            requestId,
+            ...details,
+          });
+        });
+      }
+
+      async function showGpuTooltip(gpuType) {
+        const adapter = gpuAdapters?.[gpuType];
+        if (!adapter) return;
+
+        clearGpuTooltipHideTimeout();
+        const label =
+          gpuType === 'integrated'
+            ? 'Встроенный графический процессор'
+            : 'Дискретный графический процессор';
+        const details = {
+          label,
+          adapterName: adapter.name,
+          utilization: gpuUsageByAdapter.get(adapter.luid) ?? null,
+        };
+        try {
+          let shown = await showExistingGpuTooltip(details);
+          if (shown === null) {
+            if (hoveredGpuType !== gpuType) return;
+            if (gpuTooltipStartPromise === null) {
+              gpuTooltipStartPromise = zebar
+                .startWidgetPreset('GPU Tooltip', 'GPU tooltip')
+                .finally(() => {
+                  gpuTooltipStartPromise = null;
+                });
+            }
+            await gpuTooltipStartPromise;
+            if (hoveredGpuType !== gpuType) return;
+            shown = await showExistingGpuTooltip(details);
+          }
+          if (shown !== true) {
+            throw new Error('Виджет подсказки видеокарты не ответил');
+          }
+        } catch (error) {
+          console.error('Failed to show GPU tooltip:', error);
+        }
       }
 
       async function updateGpuUsage() {
@@ -177,6 +274,7 @@
           const usageByAdapter = new Map(
             readings.map(reading => [reading.luid, reading.utilization]),
           );
+          gpuUsageByAdapter = usageByAdapter;
           renderGpuMetric(
             integratedGpuMetric,
             integratedGpuValue,
@@ -192,20 +290,56 @@
             'Дискретный графический процессор',
           );
           lastGpuPollError = null;
+          if (hoveredGpuType !== null) {
+            showGpuTooltip(hoveredGpuType);
+          }
         } catch (error) {
           const message = String(error);
+          gpuUsageByAdapter = new Map();
           integratedGpuValue.textContent = '--';
           discreteGpuValue.textContent = '--';
-          integratedGpuMetric.title = `Не удалось получить данные: ${message}`;
-          discreteGpuMetric.title = `Не удалось получить данные: ${message}`;
+          integratedGpuMetric.setAttribute(
+            'aria-label',
+            `Не удалось получить данные встроенного графического процессора: ${message}`,
+          );
+          discreteGpuMetric.setAttribute(
+            'aria-label',
+            `Не удалось получить данные дискретного графического процессора: ${message}`,
+          );
           if (lastGpuPollError !== message) {
             console.error('Failed to read GPU usage:', error);
             lastGpuPollError = message;
+          }
+          if (hoveredGpuType !== null) {
+            showGpuTooltip(hoveredGpuType);
           }
         } finally {
           isGpuPollInProgress = false;
         }
       }
+
+      gpuTooltipChannel.addEventListener('message', event => {
+        if (event.data?.type === 'pointer-enter') {
+          clearGpuTooltipHideTimeout();
+        } else if (event.data?.type === 'pointer-leave') {
+          scheduleGpuTooltipHide();
+        }
+      });
+
+      function bindGpuTooltip(metric, gpuType) {
+        metric.addEventListener('mouseenter', () => {
+          hoveredGpuType = gpuType;
+          clearGpuTooltipHideTimeout();
+          showGpuTooltip(gpuType);
+        });
+        metric.addEventListener('mouseleave', () => {
+          if (hoveredGpuType === gpuType) hoveredGpuType = null;
+          scheduleGpuTooltipHide();
+        });
+      }
+
+      bindGpuTooltip(integratedGpuMetric, 'integrated');
+      bindGpuTooltip(discreteGpuMetric, 'discrete');
 
       function toggleExistingMenu(channel) {
         const requestId = `${Date.now()}-${++menuRequestId}`;

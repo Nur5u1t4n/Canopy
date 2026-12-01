@@ -41,6 +41,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Repeated clicks do not create duplicate power-menu windows.
 - [ ] The date is centered and opens a calendar with working month navigation.
 - [ ] Integrated and discrete GPU usage appear separately and match their adapter names.
+- [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
 - [ ] Maximized windows leave the Canopy Bar visible at the top edge.
 - [ ] The account name and picture load, or initials appear as a fallback.
