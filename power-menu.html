@@ -236,7 +236,7 @@ if ($picturePath) {
           const isAdmin = groups.stdout.includes('S-1-5-32-544');
           userType.textContent = isAdmin
             ? 'Администратор'
-            : 'Стандартный пользователь';
+            : 'Пользователь';
           userType.classList.remove('user-type-unavailable');
           userType.classList.add(isAdmin ? 'user-type-admin' : 'user-type-standard');
 
@@ -294,10 +294,13 @@ if ($picturePath) {
           }
           isMenuVisible = visible;
           menuStatus.textContent = '';
+          menuStatus.classList.remove('menu-status-error');
+          return true;
         } catch (error) {
           console.error('Failed to change power menu visibility:', error);
           menuStatus.textContent = `Не удалось ${visible ? 'показать' : 'скрыть'} меню: ${String(error)}`;
           menuStatus.classList.add('menu-status-error');
+          return false;
         }
       }
 
@@ -389,11 +392,20 @@ if ($picturePath) {
         ) {
           setMenuVisibility(event.data.visible);
         } else if (event.data?.type === 'toggle') {
-          setMenuVisibility(!isMenuVisible).then(() => {
-            if (typeof event.data.requestId === 'string') {
+          const requestId = event.data.requestId;
+          if (typeof requestId === 'string') {
+            powerMenuChannel.postMessage({
+              type: 'toggle-ack',
+              requestId,
+            });
+          }
+
+          setMenuVisibility(!isMenuVisible).then(success => {
+            if (typeof requestId === 'string') {
               powerMenuChannel.postMessage({
-                type: 'toggle-ack',
-                requestId: event.data.requestId,
+                type: 'toggle-result',
+                requestId,
+                success,
               });
             }
           });

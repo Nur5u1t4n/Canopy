@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -55,29 +55,45 @@
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
       let powerMenuRequestId = 0;
       let isHandlingPowerMenuClick = false;
+      const powerMenuAckTimeoutMs = 100;
+      const powerMenuResultTimeoutMs = 2000;
 
       function toggleExistingPowerMenu() {
         const requestId = `${Date.now()}-${++powerMenuRequestId}`;
 
         return new Promise(resolve => {
-          const onMessage = event => {
-            if (
-              event.data?.type !== 'toggle-ack' ||
-              event.data.requestId !== requestId
-            ) {
-              return;
-            }
-
+          let acknowledged = false;
+          let timeoutId;
+          const finish = result => {
             clearTimeout(timeoutId);
             powerMenuChannel.removeEventListener('message', onMessage);
-            resolve(true);
+            resolve(result);
           };
-          const timeoutId = setTimeout(() => {
-            powerMenuChannel.removeEventListener('message', onMessage);
-            resolve(false);
-          }, 80);
+          const onMessage = event => {
+            if (event.data?.requestId !== requestId) return;
+            if (event.data.type === 'toggle-ack' && !acknowledged) {
+              acknowledged = true;
+              clearTimeout(timeoutId);
+              timeoutId = setTimeout(
+                () => finish({ acknowledged: true, success: false }),
+                powerMenuResultTimeoutMs,
+              );
+            } else if (
+              event.data.type === 'toggle-result' &&
+              acknowledged
+            ) {
+              finish({
+                acknowledged: true,
+                success: event.data.success === true,
+              });
+            }
+          };
 
           powerMenuChannel.addEventListener('message', onMessage);
+          timeoutId = setTimeout(
+            () => finish({ acknowledged: false, success: false }),
+            powerMenuAckTimeoutMs,
+          );
           powerMenuChannel.postMessage({ type: 'toggle', requestId });
         });
       }
@@ -122,10 +138,16 @@
 
         try {
           powerMenuChannel.postMessage({ type: 'cancel-blur-close' });
-          const menuHandledClick = await toggleExistingPowerMenu();
-          if (menuHandledClick) {
-            powerMenuToggle.classList.remove('has-error');
-            powerMenuToggle.title = 'Меню питания';
+          const toggleResult = await toggleExistingPowerMenu();
+          if (toggleResult.acknowledged) {
+            if (toggleResult.success) {
+              powerMenuToggle.classList.remove('has-error');
+              powerMenuToggle.title = 'Меню питания';
+            } else {
+              powerMenuToggle.classList.add('has-error');
+              powerMenuToggle.title =
+                'Не удалось изменить видимость меню питания';
+            }
             return;
           }
 

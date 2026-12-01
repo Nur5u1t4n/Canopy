@@ -20,10 +20,22 @@ available. CPU, memory, and clock are provided by Zebar.
 
 The power menu uses Zebar's per-widget shell-command permissions to run a
 fixed allowlist of Windows actions. Restart, shutdown, hibernate, and sign-out
-require an in-menu confirmation. The full name, administrator group status,
-and any locally cached account picture are read from Windows; if no picture is
-available in the local account-picture cache, the menu shows the user's
-initials instead. This data is not sent to a service.
+require an in-menu confirmation. The full name, membership in the Windows
+Administrators group, and account picture are read locally; the administrator
+label describes the account group, not whether Zebar is currently elevated.
+If no account picture is available, the menu shows the user's initials.
+This data is not sent to a service.
 
 After adding or changing widgets or shell permissions in `zpack.json`, fully
 exit and reopen Zebar so it reloads the pack configuration.
+
+## Manual smoke test
+
+Run these checks after changing Canopy or Zebar settings:
+
+- [ ] Zebar loads the Canopy Bar and displays workspaces, CPU, memory, and time.
+- [ ] The power menu opens, toggles, closes with Escape, and closes on blur.
+- [ ] Repeated clicks do not create duplicate power-menu windows.
+- [ ] The account name and picture load, or initials appear as a fallback.
+- [ ] Lock works; hibernate, sign-out, restart, and shutdown show confirmation.
+- [ ] Test sleep and other power actions only after saving open work.

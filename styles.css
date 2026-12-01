@@ -90,7 +90,7 @@ button {
   transform: scale(0.94);
 }
 
-.power-menu-toggle:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
