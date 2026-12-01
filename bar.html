@@ -26,6 +26,20 @@
         <div id="workspaces" class="workspaces" aria-label="Workspaces"></div>
       </section>
 
+      <section class="center">
+        <button
+          id="calendar-toggle"
+          class="calendar-toggle"
+          type="button"
+          aria-label="Открыть календарь"
+          aria-haspopup="dialog"
+          title="Календарь"
+          data-default-title="Календарь"
+        >
+          <time id="clock" class="clock">Loading...</time>
+        </button>
+      </section>
+
       <section class="right" aria-label="System status">
         <div class="metric">
           <span class="metric-label cpu-label">CPU</span>
@@ -35,7 +49,6 @@
           <span class="metric-label memory-label">RAM</span>
           <span id="memory" class="metric-value">--</span>
         </div>
-        <time id="clock" class="clock">Loading...</time>
         <button
           id="power-menu-toggle"
           class="power-menu-toggle"
@@ -68,8 +81,10 @@
       const memoryValue = document.querySelector('#memory');
       const clock = document.querySelector('#clock');
       const homeMenuToggle = document.querySelector('#home-menu-toggle');
+      const calendarToggle = document.querySelector('#calendar-toggle');
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
+      const calendarChannel = new BroadcastChannel('canopy-calendar');
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
       let menuRequestId = 0;
       const handlingMenuToggles = new WeakSet();
@@ -193,6 +208,15 @@
           'Home Menu',
           'Home menu',
           'меню папок',
+        ),
+      );
+      calendarToggle.addEventListener('click', () =>
+        toggleMenu(
+          calendarToggle,
+          calendarChannel,
+          'Calendar',
+          'Calendar',
+          'календарь',
         ),
       );
       powerMenuToggle.addEventListener('click', () =>

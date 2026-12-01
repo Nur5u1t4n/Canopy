@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="calendar-page">
+    <main class="calendar" role="dialog" aria-label="Календарь">
+      <header class="calendar-header">
+        <button id="calendar-previous" class="calendar-nav" type="button" aria-label="Предыдущий месяц">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <h1 id="calendar-month" class="calendar-month"></h1>
+        <button id="calendar-next" class="calendar-nav" type="button" aria-label="Следующий месяц">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </header>
+      <div class="calendar-weekdays" aria-hidden="true">
+        <span>Пн</span>
+        <span>Вт</span>
+        <span>Ср</span>
+        <span>Чт</span>
+        <span>Пт</span>
+        <span>Сб</span>
+        <span>Вс</span>
+      </div>
+      <div id="calendar-days" class="calendar-days" aria-label="Дни месяца"></div>
+      <footer class="calendar-footer">
+        <span id="calendar-selected-date" class="calendar-selected-date"></span>
+        <button id="calendar-today" class="calendar-today" type="button">Сегодня</button>
+      </footer>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const channel = new BroadcastChannel('canopy-calendar');
+      const monthHeading = document.querySelector('#calendar-month');
+      const daysContainer = document.querySelector('#calendar-days');
+      const selectedDateLabel = document.querySelector('#calendar-selected-date');
+      const previousButton = document.querySelector('#calendar-previous');
+      const nextButton = document.querySelector('#calendar-next');
+      const todayButton = document.querySelector('#calendar-today');
+      const monthFormatter = new Intl.DateTimeFormat('ru-RU', {
+        month: 'long',
+        year: 'numeric',
+      });
+      const fullDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'full',
+      });
+      let displayedMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      let selectedDate = new Date();
+      let blurCloseTimeoutId = null;
+      let isMenuVisible = true;
+
+      function isSameDate(first, second) {
+        return (
+          first.getFullYear() === second.getFullYear() &&
+          first.getMonth() === second.getMonth() &&
+          first.getDate() === second.getDate()
+        );
+      }
+
+      function renderCalendar() {
+        const year = displayedMonth.getFullYear();
+        const month = displayedMonth.getMonth();
+        const monthStart = new Date(year, month, 1);
+        const mondayOffset = (monthStart.getDay() + 6) % 7;
+
+        monthHeading.textContent = monthFormatter.format(displayedMonth);
+        daysContainer.replaceChildren();
+
+        for (let index = 0; index < 42; index += 1) {
+          const date = new Date(year, month, index - mondayOffset + 1);
+          const dayButton = document.createElement('button');
+          const isCurrentMonth = date.getMonth() === month;
+
+          dayButton.className = 'calendar-day';
+          dayButton.type = 'button';
+          dayButton.textContent = String(date.getDate());
+          dayButton.setAttribute('aria-label', fullDateFormatter.format(date));
+          dayButton.setAttribute(
+            'aria-pressed',
+            String(isSameDate(date, selectedDate)),
+          );
+          if (!isCurrentMonth) dayButton.classList.add('other-month');
+          if (isSameDate(date, new Date())) {
+            dayButton.classList.add('today');
+            dayButton.setAttribute('aria-current', 'date');
+          }
+          if (isSameDate(date, selectedDate)) {
+            dayButton.classList.add('selected');
+          }
+
+          dayButton.addEventListener('click', () => {
+            selectedDate = date;
+            if (!isCurrentMonth) {
+              displayedMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+            }
+            renderCalendar();
+          });
+          daysContainer.append(dayButton);
+        }
+
+        selectedDateLabel.textContent = fullDateFormatter.format(selectedDate);
+      }
+
+      async function setMenuVisibility(visible) {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (visible) {
+            await widgetWindow.show();
+          } else {
+            await widgetWindow.hide();
+          }
+          isMenuVisible = visible;
+          return true;
+        } catch (error) {
+          console.error('Failed to change calendar visibility:', error);
+          return false;
+        }
+      }
+
+      channel.addEventListener('message', event => {
+        if (event.data?.type === 'cancel-blur-close') {
+          if (blurCloseTimeoutId !== null) {
+            clearTimeout(blurCloseTimeoutId);
+            blurCloseTimeoutId = null;
+          }
+        } else if (event.data?.type === 'toggle') {
+          const requestId = event.data.requestId;
+          if (typeof requestId === 'string') {
+            channel.postMessage({ type: 'toggle-ack', requestId });
+          }
+
+          setMenuVisibility(!isMenuVisible).then(success => {
+            if (typeof requestId === 'string') {
+              channel.postMessage({
+                type: 'toggle-result',
+                requestId,
+                success,
+              });
+            }
+          });
+        }
+      });
+
+      previousButton.addEventListener('click', () => {
+        displayedMonth = new Date(
+          displayedMonth.getFullYear(),
+          displayedMonth.getMonth() - 1,
+          1,
+        );
+        renderCalendar();
+      });
+
+      nextButton.addEventListener('click', () => {
+        displayedMonth = new Date(
+          displayedMonth.getFullYear(),
+          displayedMonth.getMonth() + 1,
+          1,
+        );
+        renderCalendar();
+      });
+
+      todayButton.addEventListener('click', () => {
+        selectedDate = new Date();
+        displayedMonth = new Date(
+          selectedDate.getFullYear(),
+          selectedDate.getMonth(),
+          1,
+        );
+        renderCalendar();
+      });
+
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuVisibility(false);
+      });
+
+      window.addEventListener('blur', () => {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+        }
+        blurCloseTimeoutId = setTimeout(async () => {
+          blurCloseTimeoutId = null;
+          if (document.hasFocus()) return;
+
+          if (isMenuVisible) await setMenuVisibility(false);
+        }, 120);
+      });
+
+      window.addEventListener('focus', () => {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+          blurCloseTimeoutId = null;
+        }
+      });
+
+      renderCalendar();
+    </script>
+  </body>
+</html>

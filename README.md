@@ -38,6 +38,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Zebar loads the Canopy Bar and displays workspaces, CPU, memory, and time.
 - [ ] The power menu opens, toggles, closes with Escape, and closes on blur.
 - [ ] Repeated clicks do not create duplicate power-menu windows.
+- [ ] The date is centered and opens a calendar with working month navigation.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
 - [ ] Maximized windows leave the Canopy Bar visible at the top edge.
 - [ ] The account name and picture load, or initials appear as a fallback.
