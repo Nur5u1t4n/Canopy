@@ -47,9 +47,26 @@
           aria-label="Управление медиа"
           hidden
         >
+          <img id="media-artwork" class="media-artwork" alt="" hidden />
           <div class="media-track">
             <span id="media-title" class="media-title"></span>
-            <span id="media-artist" class="media-artist" hidden></span>
+            <span id="media-details" class="media-details" hidden></span>
+            <span
+              id="media-track-position"
+              class="media-track-position"
+              hidden
+            ></span>
+            <div
+              id="media-progress"
+              class="media-progress"
+              role="progressbar"
+              aria-label="Прогресс трека"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span id="media-progress-fill"></span>
+            </div>
           </div>
           <button
             id="media-previous"
@@ -154,8 +171,14 @@
       const discreteGpuMetric = document.querySelector('#discrete-gpu');
       const discreteGpuValue = document.querySelector('#gpu-discrete-value');
       const mediaControls = document.querySelector('#media-controls');
+      const mediaArtwork = document.querySelector('#media-artwork');
       const mediaTitle = document.querySelector('#media-title');
-      const mediaArtist = document.querySelector('#media-artist');
+      const mediaDetails = document.querySelector('#media-details');
+      const mediaTrackPosition = document.querySelector(
+        '#media-track-position',
+      );
+      const mediaProgress = document.querySelector('#media-progress');
+      const mediaProgressFill = document.querySelector('#media-progress-fill');
       const mediaPreviousButton = document.querySelector('#media-previous');
       const mediaPlayPauseButton = document.querySelector('#media-play-pause');
       const mediaNextButton = document.querySelector('#media-next');
@@ -185,6 +208,11 @@
       let isMediaCommandInProgress = false;
       let mediaControlError = null;
       let mediaControlErrorSessionId = null;
+      let mediaArtworkSessionId = null;
+      let mediaArtworkSource = '';
+      let mediaArtworkInvalid = false;
+      let mediaProgressState = null;
+      let mediaProgressTimerId = null;
 
       async function runGpuMonitor(mode) {
         const result = await zebar.shellExec('powershell.exe', [
@@ -506,6 +534,17 @@
         if (!session) {
           mediaControlError = null;
           mediaControlErrorSessionId = null;
+          mediaArtwork.hidden = true;
+          mediaArtwork.removeAttribute('src');
+          mediaArtworkSessionId = null;
+          mediaArtworkSource = '';
+          mediaArtworkInvalid = false;
+          mediaProgressState = null;
+          if (mediaProgressTimerId !== null) {
+            clearInterval(mediaProgressTimerId);
+            mediaProgressTimerId = null;
+          }
+          renderMediaProgress();
           return;
         }
 
@@ -519,16 +558,98 @@
 
         const title = session.title?.trim() || 'Неизвестный трек';
         const artist = session.artist?.trim() || '';
+        const album = session.albumTitle?.trim() || '';
+        const albumArtist = session.albumArtist?.trim() || '';
+        const subtitle = session.subtitle?.trim() || '';
+        const artistDetails =
+          artist && albumArtist && artist !== albumArtist
+            ? `${artist} (${albumArtist})`
+            : artist || albumArtist;
+        const details = [artistDetails, album, subtitle]
+          .filter(Boolean)
+          .join(' · ');
+        const trackPosition =
+          session.trackNumber > 0
+            ? `Трек ${session.trackNumber}${
+                session.albumTrackCount > 0
+                  ? ` из ${session.albumTrackCount}`
+                  : ''
+              }`
+            : session.albumTrackCount > 0
+              ? `Всего треков: ${session.albumTrackCount}`
+              : '';
+        const thumbnail =
+          typeof session.thumbnail === 'string' ? session.thumbnail : '';
+        if (
+          mediaArtworkSessionId !== session.sessionId ||
+          mediaArtworkSource !== thumbnail
+        ) {
+          mediaArtworkSessionId = session.sessionId;
+          mediaArtworkSource = thumbnail;
+          mediaArtworkInvalid = false;
+          if (thumbnail) {
+            mediaArtwork.src = thumbnail;
+          } else {
+            mediaArtwork.removeAttribute('src');
+          }
+        }
+        mediaArtwork.hidden = !thumbnail || mediaArtworkInvalid;
         mediaTitle.textContent = title;
-        mediaArtist.textContent = artist;
-        mediaArtist.hidden = !artist;
+        mediaDetails.textContent = details;
+        mediaDetails.hidden = !details;
+        mediaTrackPosition.textContent = trackPosition;
+        mediaTrackPosition.hidden = !trackPosition;
+        if (
+          mediaProgressState === null ||
+          mediaProgressState.sessionId !== session.sessionId ||
+          mediaProgressState.position !== session.position ||
+          mediaProgressState.startTime !== session.startTime ||
+          mediaProgressState.endTime !== session.endTime ||
+          mediaProgressState.isPlaying !== session.isPlaying
+        ) {
+          mediaProgressState = {
+            sessionId: session.sessionId,
+            position: session.position,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            isPlaying: session.isPlaying,
+            updatedAt: performance.now(),
+          };
+        }
+        if (session.isPlaying && mediaProgressTimerId === null) {
+          mediaProgressTimerId = setInterval(renderMediaProgress, 1000);
+        } else if (!session.isPlaying && mediaProgressTimerId !== null) {
+          clearInterval(mediaProgressTimerId);
+          mediaProgressTimerId = null;
+        }
+        renderMediaProgress();
         mediaControls.title =
-          mediaControlError || [title, artist].filter(Boolean).join(' — ');
+          mediaControlError ||
+          [
+            title,
+            artist,
+            albumArtist && albumArtist !== artist
+              ? `Альбом: ${albumArtist}`
+              : '',
+            album,
+            subtitle,
+            trackPosition,
+          ]
+            .filter(Boolean)
+            .join('\n');
         mediaControls.setAttribute(
           'aria-label',
           mediaControlError
             ? `Ошибка управления воспроизведением: ${mediaControlError}`
-            : `Сейчас воспроизводится: ${[title, artist].filter(Boolean).join(' — ')}`,
+            : `Сейчас воспроизводится: ${[
+                title,
+                artist,
+                album,
+                subtitle,
+                trackPosition,
+              ]
+                .filter(Boolean)
+                .join(' — ')}`,
         );
         mediaControls.classList.toggle('has-error', mediaControlError !== null);
         mediaPreviousButton.disabled = isMediaCommandInProgress;
@@ -541,6 +662,30 @@
             : 'Продолжить воспроизведение',
         );
         mediaPlayPauseButton.classList.toggle('is-playing', session.isPlaying);
+      }
+
+      function renderMediaProgress() {
+        const state = mediaProgressState;
+        if (!state) {
+          mediaProgressFill.style.width = '0%';
+          mediaProgress.setAttribute('aria-valuenow', '0');
+          return;
+        }
+
+        const duration = state.endTime - state.startTime;
+        const elapsedPosition =
+          state.position -
+          state.startTime +
+          (state.isPlaying ? (performance.now() - state.updatedAt) / 1000 : 0);
+        const progress =
+          duration > 0
+            ? Math.min(100, Math.max(0, (elapsedPosition / duration) * 100))
+            : 0;
+        mediaProgressFill.style.width = `${progress}%`;
+        mediaProgress.setAttribute(
+          'aria-valuenow',
+          String(Math.round(progress)),
+        );
       }
 
       async function runMediaCommand(command) {
@@ -564,6 +709,12 @@
           renderMedia(providers.outputMap.media);
         }
       }
+
+      mediaArtwork.addEventListener('error', () => {
+        mediaArtworkInvalid = true;
+        mediaArtwork.hidden = true;
+        console.error('Failed to display media artwork.');
+      });
 
       workspaceList.addEventListener('click', event => {
         const button = event.target.closest('button[data-workspace]');

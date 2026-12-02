@@ -232,18 +232,33 @@ button:focus-visible {
   display: none;
 }
 
+.media-artwork {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  object-fit: cover;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.media-artwork[hidden] {
+  display: none;
+}
+
 .media-track {
   display: flex;
-  width: 132px;
+  width: 188px;
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   margin-right: 3px;
 }
 
 .media-title,
-.media-artist {
+.media-details,
+.media-track-position {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -254,13 +269,39 @@ button:focus-visible {
   font-size: 10px;
 }
 
-.media-artist {
+.media-details {
   color: var(--muted);
   font-size: 9px;
 }
 
-.media-artist[hidden] {
+.media-track-position {
+  color: var(--muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.media-details[hidden] {
   display: none;
+}
+
+.media-track-position[hidden] {
+  display: none;
+}
+
+.media-progress {
+  height: 2px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.media-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--green);
+  border-radius: inherit;
+  transition: width 180ms linear;
 }
 
 .media-control-button {
