@@ -31,6 +31,7 @@ Keep Canopy focused on the panel and its integration with the desktop. Do not du
   - [ ] Clock / Date
   - [ ] System Monitor (CPU / RAM)
   - [ ] GPU Monitor
+  - [ ] Media Controls
   - [ ] Calendar
   - [ ] Home Menu
   - [ ] Power Menu

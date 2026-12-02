@@ -41,6 +41,53 @@
       </section>
 
       <section class="right" aria-label="Состояние системы">
+        <div
+          id="media-controls"
+          class="media-controls"
+          aria-label="Управление медиа"
+          hidden
+        >
+          <div class="media-track">
+            <span id="media-title" class="media-title"></span>
+            <span id="media-artist" class="media-artist" hidden></span>
+          </div>
+          <button
+            id="media-previous"
+            class="media-control-button"
+            type="button"
+            aria-label="Предыдущий трек"
+            title="Предыдущий трек"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 5v14M19 6l-9 6 9 6z" />
+            </svg>
+          </button>
+          <button
+            id="media-play-pause"
+            class="media-control-button media-play-pause"
+            type="button"
+            aria-label="Продолжить воспроизведение"
+            title="Воспроизведение / пауза"
+          >
+            <svg class="media-play-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m8 5 12 7-12 7z" />
+            </svg>
+            <svg class="media-pause-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 5h3v14H7zM14 5h3v14h-3z" />
+            </svg>
+          </button>
+          <button
+            id="media-next"
+            class="media-control-button"
+            type="button"
+            aria-label="Следующий трек"
+            title="Следующий трек"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 5v14M5 6l9 6-9 6z" />
+            </svg>
+          </button>
+        </div>
         <div class="metric">
           <span class="metric-label cpu-label">ЦП</span>
           <span id="cpu" class="metric-value">--</span>
@@ -91,6 +138,7 @@
         glazewm: { type: 'glazewm' },
         cpu: { type: 'cpu' },
         memory: { type: 'memory' },
+        media: { type: 'media' },
         date: {
           type: 'date',
           formatting: 'EEE dd.MM.yy HH:mm:ss',
@@ -105,6 +153,12 @@
       const integratedGpuValue = document.querySelector('#gpu-integrated-value');
       const discreteGpuMetric = document.querySelector('#discrete-gpu');
       const discreteGpuValue = document.querySelector('#gpu-discrete-value');
+      const mediaControls = document.querySelector('#media-controls');
+      const mediaTitle = document.querySelector('#media-title');
+      const mediaArtist = document.querySelector('#media-artist');
+      const mediaPreviousButton = document.querySelector('#media-previous');
+      const mediaPlayPauseButton = document.querySelector('#media-play-pause');
+      const mediaNextButton = document.querySelector('#media-next');
       const clock = document.querySelector('#clock');
       const homeMenuToggle = document.querySelector('#home-menu-toggle');
       const calendarToggle = document.querySelector('#calendar-toggle');
@@ -128,6 +182,9 @@
       let hoveredGpuType = null;
       let gpuTooltipRequestId = 0;
       let lastGpuPollError = null;
+      let isMediaCommandInProgress = false;
+      let mediaControlError = null;
+      let mediaControlErrorSessionId = null;
 
       async function runGpuMonitor(mode) {
         const result = await zebar.shellExec('powershell.exe', [
@@ -440,6 +497,72 @@
         memoryValue.textContent =
           output.memory == null ? '--' : `${Math.round(output.memory.usage)}%`;
         clock.textContent = output.date?.formatted ?? 'Loading...';
+        renderMedia(output.media);
+      }
+
+      function renderMedia(media) {
+        const session = media?.currentSession;
+        mediaControls.hidden = !session;
+        if (!session) {
+          mediaControlError = null;
+          mediaControlErrorSessionId = null;
+          return;
+        }
+
+        if (
+          mediaControlErrorSessionId !== null &&
+          mediaControlErrorSessionId !== session.sessionId
+        ) {
+          mediaControlError = null;
+          mediaControlErrorSessionId = null;
+        }
+
+        const title = session.title?.trim() || 'Неизвестный трек';
+        const artist = session.artist?.trim() || '';
+        mediaTitle.textContent = title;
+        mediaArtist.textContent = artist;
+        mediaArtist.hidden = !artist;
+        mediaControls.title =
+          mediaControlError || [title, artist].filter(Boolean).join(' — ');
+        mediaControls.setAttribute(
+          'aria-label',
+          mediaControlError
+            ? `Ошибка управления воспроизведением: ${mediaControlError}`
+            : `Сейчас воспроизводится: ${[title, artist].filter(Boolean).join(' — ')}`,
+        );
+        mediaControls.classList.toggle('has-error', mediaControlError !== null);
+        mediaPreviousButton.disabled = isMediaCommandInProgress;
+        mediaPlayPauseButton.disabled = isMediaCommandInProgress;
+        mediaNextButton.disabled = isMediaCommandInProgress;
+        mediaPlayPauseButton.setAttribute(
+          'aria-label',
+          session.isPlaying
+            ? 'Приостановить воспроизведение'
+            : 'Продолжить воспроизведение',
+        );
+        mediaPlayPauseButton.classList.toggle('is-playing', session.isPlaying);
+      }
+
+      async function runMediaCommand(command) {
+        const session = providers.outputMap.media?.currentSession;
+        if (isMediaCommandInProgress || !session) {
+          return;
+        }
+
+        isMediaCommandInProgress = true;
+        renderMedia(providers.outputMap.media);
+        try {
+          await command();
+          mediaControlError = null;
+          mediaControlErrorSessionId = null;
+        } catch (error) {
+          mediaControlError = String(error);
+          mediaControlErrorSessionId = session.sessionId;
+          console.error('Failed to control media playback:', error);
+        } finally {
+          isMediaCommandInProgress = false;
+          renderMedia(providers.outputMap.media);
+        }
       }
 
       workspaceList.addEventListener('click', event => {
@@ -450,6 +573,16 @@
           );
         }
       });
+
+      mediaPreviousButton.addEventListener('click', () =>
+        runMediaCommand(() => providers.outputMap.media?.previous()),
+      );
+      mediaPlayPauseButton.addEventListener('click', () =>
+        runMediaCommand(() => providers.outputMap.media?.togglePlayPause()),
+      );
+      mediaNextButton.addEventListener('click', () =>
+        runMediaCommand(() => providers.outputMap.media?.next()),
+      );
 
       homeMenuToggle.addEventListener('click', () =>
         toggleMenu(

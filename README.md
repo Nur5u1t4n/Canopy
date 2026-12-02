@@ -5,7 +5,9 @@ The bar shows GlazeWM workspaces, CPU, memory, integrated and discrete GPU
 usage, and the current Russian-localized date and time. Its power menu opens
 from the right edge, shows the current Windows
 account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
-actions. The home menu on the left opens common user folders.
+actions. Media controls show the active track and provide previous, play/pause,
+and next actions for Windows media sessions. The home menu on the left opens
+common user folders.
 Its home-folder shortcut is labelled with the current Windows login name.
 The bar reserves the top edge so maximized windows do not cover it.
 The menu closes when it loses focus, such as when you click the desktop or
@@ -20,6 +22,8 @@ GUI, select **My widgets**, then start **Canopy Bar** and optionally enable
 
 The workspace buttons require GlazeWM to be running with its Zebar provider
 available. CPU, memory, and clock are provided by Zebar.
+Media controls use Zebar's Windows media provider and do not require additional
+shell-command permissions. Available controls depend on the active media session.
 
 The power menu uses Zebar's per-widget shell-command permissions to run a
 fixed allowlist of Windows actions. Restart, shutdown, hibernate, and sign-out
@@ -40,6 +44,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The power menu opens, toggles, closes with Escape, and closes on blur.
 - [ ] Repeated clicks do not create duplicate power-menu windows.
 - [ ] The date is centered and opens a calendar with working month navigation.
+- [ ] Starting media in a supported Windows app shows its title and artist.
+- [ ] Previous, play/pause, and next work when supported by the media session.
 - [ ] Integrated and discrete GPU usage appear separately and match their adapter names.
 - [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
