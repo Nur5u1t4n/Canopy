@@ -138,18 +138,20 @@ button {
   width: 28px;
   height: 28px;
   place-items: center;
-  color: var(--bg);
-  background: var(--green);
-  border: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 8px;
   cursor: pointer;
   transition:
+    color 120ms ease,
     background-color 120ms ease,
     transform 120ms ease;
 }
 
 .power-menu-toggle:hover {
-  background: var(--aqua);
+  color: var(--bg);
+  background: var(--green);
 }
 
 .power-menu-toggle.has-error {
@@ -634,35 +636,6 @@ button:focus-visible {
   background: var(--bg-hover);
 }
 
-.close-menu {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.close-menu:hover {
-  color: var(--fg);
-  background: var(--bg-hover);
-}
-
-.close-menu svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
-}
-
 .menu-status {
   margin: 8px 12px 0;
   color: var(--muted);
@@ -759,11 +732,12 @@ button:focus-visible {
   color: var(--fg);
   font-size: 14px;
   line-height: 1.6;
+  text-align: center;
 }
 
 .confirmation-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 8px;
 }
 
