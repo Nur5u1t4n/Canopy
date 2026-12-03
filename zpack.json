@@ -35,6 +35,10 @@
           {
             "program": "powershell.exe",
             "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\gpu-metrics\\.ps1'\\) -Mode (adapters|usage)$"
+          },
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth-status\\.ps1'\\)$"
           }
         ]
       },

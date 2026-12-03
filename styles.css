@@ -216,7 +216,7 @@ button:focus-visible {
 
 .right {
   height: 100%;
-  gap: 16px;
+  gap: 12px;
 }
 
 .media-controls {
@@ -387,6 +387,74 @@ button:focus-visible {
   color: var(--fg);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.tray {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+
+.tray-item {
+  display: grid;
+  width: 20px;
+  height: 26px;
+  flex: 0 0 20px;
+  place-items: center;
+  color: var(--muted);
+}
+
+.tray-item[hidden] {
+  display: none;
+}
+
+.tray-item svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.tray-item[data-state='on'] {
+  color: var(--aqua);
+}
+
+.tray-item[data-state='charging'] {
+  color: var(--green);
+}
+
+.tray-item[data-state='low'],
+.tray-item[data-state='muted'] {
+  color: var(--yellow);
+}
+
+.tray-item[data-state='error'] {
+  color: #e67e80;
+}
+
+.tray-item[data-state='off'],
+.tray-item[data-state='unknown'] {
+  opacity: 0.7;
+}
+
+.tray-slash,
+.tray-bolt {
+  display: none;
+}
+
+.tray-item[data-state='off'] .tray-slash,
+.tray-item[data-state='muted'] .tray-slash {
+  display: block;
+}
+
+.tray-item[data-state='charging'] .tray-bolt {
+  display: block;
 }
 
 .gpu-tooltip-page {

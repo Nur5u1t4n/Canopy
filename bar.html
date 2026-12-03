@@ -131,6 +131,96 @@
           <span class="metric-label gpu-discrete-label">ДГП</span>
           <span id="gpu-discrete-value" class="metric-value">--</span>
         </div>
+        <div class="tray" role="group" aria-label="Индикаторы системы">
+          <span
+            id="tray-wifi"
+            class="tray-item"
+            role="img"
+            data-state="unknown"
+            aria-label="Wi-Fi: состояние неизвестно"
+            title="Wi-Fi: состояние неизвестно"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2.5 8.5a15 15 0 0 1 19 0" />
+              <path d="M5.5 12a10 10 0 0 1 13 0" />
+              <path d="M8.5 15.5a5 5 0 0 1 7 0" />
+              <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" />
+              <path class="tray-slash" d="M4 20 20 4" />
+            </svg>
+          </span>
+          <span
+            id="tray-bluetooth"
+            class="tray-item"
+            role="img"
+            data-state="unknown"
+            aria-label="Bluetooth: состояние неизвестно"
+            title="Bluetooth: состояние неизвестно"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7l10 10-5 4V3l5 4L7 17" />
+              <path class="tray-slash" d="M4 20 20 4" />
+            </svg>
+          </span>
+          <span
+            id="tray-sound"
+            class="tray-item"
+            role="img"
+            data-state="unknown"
+            aria-label="Звук: состояние неизвестно"
+            title="Звук: состояние неизвестно"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4z" />
+              <path d="M16 9a4 4 0 0 1 0 6" />
+              <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+              <path class="tray-slash" d="M4 20 20 4" />
+            </svg>
+          </span>
+          <span
+            id="tray-microphone"
+            class="tray-item"
+            role="img"
+            data-state="unknown"
+            aria-label="Микрофон: состояние неизвестно"
+            title="Микрофон: состояние неизвестно"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" />
+              <path class="tray-slash" d="M4 20 20 4" />
+            </svg>
+          </span>
+          <span
+            id="tray-battery"
+            class="tray-item"
+            role="img"
+            data-state="unknown"
+            aria-label="Батарея: состояние неизвестно"
+            title="Батарея: состояние неизвестно"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="7" width="17" height="10" rx="2" />
+              <path d="M21 10v4" />
+              <rect
+                class="tray-battery-level"
+                x="4"
+                y="9"
+                width="0"
+                height="6"
+                rx="1"
+                fill="currentColor"
+                stroke="none"
+              />
+              <path
+                class="tray-bolt"
+                d="M13 8l-4 5h3l-1 4 4-5h-3l1-4z"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </span>
+        </div>
         <button
           id="power-menu-toggle"
           class="power-menu-toggle"
@@ -156,6 +246,9 @@
         cpu: { type: 'cpu' },
         memory: { type: 'memory' },
         media: { type: 'media' },
+        audio: { type: 'audio' },
+        battery: { type: 'battery', refreshInterval: 60000 },
+        network: { type: 'network', refreshInterval: 5000 },
         date: {
           type: 'date',
           formatting: 'EEE dd.MM.yy HH:mm:ss',
@@ -186,6 +279,12 @@
       const homeMenuToggle = document.querySelector('#home-menu-toggle');
       const calendarToggle = document.querySelector('#calendar-toggle');
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
+      const trayWifi = document.querySelector('#tray-wifi');
+      const trayBluetooth = document.querySelector('#tray-bluetooth');
+      const traySound = document.querySelector('#tray-sound');
+      const trayMicrophone = document.querySelector('#tray-microphone');
+      const trayBattery = document.querySelector('#tray-battery');
+      const trayBatteryLevel = trayBattery.querySelector('.tray-battery-level');
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const calendarChannel = new BroadcastChannel('canopy-calendar');
       const gpuTooltipChannel = new BroadcastChannel('canopy-gpu-tooltip');
@@ -197,6 +296,12 @@
       const gpuRefreshIntervalMs = 3000;
       const gpuTooltipAckTimeoutMs = 150;
       const gpuTooltipHideDelayMs = 300;
+      const bluetoothRefreshIntervalMs = 30000;
+      const bluetoothStatusCommand =
+        "& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth-status.ps1')";
+      let bluetoothStatus = null;
+      let isBluetoothPollInProgress = false;
+      let lastBluetoothPollError = null;
       let gpuAdapters = null;
       let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
@@ -502,8 +607,154 @@
         }
       }
 
+      function setTrayItem(element, state, label) {
+        element.dataset.state = state;
+        element.setAttribute('aria-label', label);
+        element.title = label;
+      }
+
+      function renderTray(output) {
+        if (providers.errorMap.network) {
+          setTrayItem(trayWifi, 'error', 'Wi-Fi: данные недоступны');
+        } else if (!output.network) {
+          setTrayItem(trayWifi, 'unknown', 'Wi-Fi: состояние неизвестно');
+        } else {
+          const wifiInterface = output.network.defaultInterface;
+          const gateway = output.network.defaultGateway;
+          if (wifiInterface?.type === 'wifi' && gateway?.ssid) {
+            const signal = gateway.signalStrength;
+            const signalText =
+              signal == null ? '' : `, сигнал ${Math.round(signal)}%`;
+            setTrayItem(
+              trayWifi,
+              'on',
+              `Wi-Fi: ${gateway.ssid}${signalText}`,
+            );
+          } else {
+            setTrayItem(trayWifi, 'off', 'Wi-Fi: нет подключения');
+          }
+        }
+
+        if (!bluetoothStatus) {
+          setTrayItem(
+            trayBluetooth,
+            'unknown',
+            'Bluetooth: состояние неизвестно',
+          );
+        } else if (!bluetoothStatus.available) {
+          setTrayItem(
+            trayBluetooth,
+            'error',
+            'Bluetooth: состояние недоступно',
+          );
+        } else if (!bluetoothStatus.present) {
+          setTrayItem(trayBluetooth, 'off', 'Bluetooth: адаптер не найден');
+        } else if (bluetoothStatus.enabled) {
+          setTrayItem(trayBluetooth, 'on', 'Bluetooth: включён');
+        } else {
+          setTrayItem(trayBluetooth, 'off', 'Bluetooth: выключен');
+        }
+
+        const playback = output.audio?.defaultPlaybackDevice;
+        if (providers.errorMap.audio) {
+          setTrayItem(traySound, 'error', 'Звук: данные недоступны');
+        } else if (!output.audio) {
+          setTrayItem(traySound, 'unknown', 'Звук: состояние неизвестно');
+        } else if (!playback) {
+          setTrayItem(traySound, 'off', 'Звук: устройство не найдено');
+        } else if (playback.isMuted) {
+          setTrayItem(traySound, 'muted', 'Звук выключен');
+        } else {
+          setTrayItem(traySound, 'on', `Звук: ${playback.volume}%`);
+        }
+
+        const recording = output.audio?.defaultRecordingDevice;
+        if (providers.errorMap.audio) {
+          setTrayItem(
+            trayMicrophone,
+            'error',
+            'Микрофон: данные недоступны',
+          );
+        } else if (!output.audio) {
+          setTrayItem(
+            trayMicrophone,
+            'unknown',
+            'Микрофон: состояние неизвестно',
+          );
+        } else if (!recording) {
+          setTrayItem(
+            trayMicrophone,
+            'off',
+            'Микрофон: устройство не найдено',
+          );
+        } else if (recording.isMuted) {
+          setTrayItem(trayMicrophone, 'muted', 'Микрофон выключен');
+        } else {
+          setTrayItem(trayMicrophone, 'on', `Микрофон: ${recording.volume}%`);
+        }
+
+        const battery = output.battery;
+        if (!battery || providers.errorMap.battery) {
+          trayBattery.hidden = true;
+          return;
+        }
+
+        trayBattery.hidden = false;
+        const charge = Math.max(
+          0,
+          Math.min(100, Math.round(battery.chargePercent)),
+        );
+        const levelWidth = Math.max(0, Math.min(11, Math.round(charge / 100 * 11)));
+        trayBatteryLevel.setAttribute('width', String(levelWidth));
+        if (battery.isCharging) {
+          setTrayItem(trayBattery, 'charging', `Батарея: ${charge}%, зарядка`);
+        } else if (charge <= 20) {
+          setTrayItem(trayBattery, 'low', `Батарея: ${charge}%`);
+        } else {
+          setTrayItem(trayBattery, 'on', `Батарея: ${charge}%`);
+        }
+      }
+
+      async function updateBluetoothStatus() {
+        if (isBluetoothPollInProgress) return;
+        isBluetoothPollInProgress = true;
+
+        try {
+          const result = await zebar.shellExec('powershell.exe', [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            bluetoothStatusCommand,
+          ]);
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr || `Bluetooth status exited with code ${result.code}`,
+            );
+          }
+
+          const parsed = JSON.parse(result.stdout);
+          bluetoothStatus = {
+            available: parsed.available === true,
+            present: parsed.present === true,
+            enabled: parsed.enabled === true,
+          };
+          lastBluetoothPollError = null;
+        } catch (error) {
+          const message = String(error);
+          if (lastBluetoothPollError !== message) {
+            console.error('Failed to read Bluetooth status:', error);
+            lastBluetoothPollError = message;
+          }
+          bluetoothStatus = null;
+        } finally {
+          isBluetoothPollInProgress = false;
+          renderTray(providers.outputMap);
+        }
+      }
+
       function render() {
         const output = providers.outputMap;
+        renderTray(output);
 
         workspaceList.replaceChildren();
         for (const workspace of output.glazewm?.currentWorkspaces ?? []) {
@@ -764,9 +1015,12 @@
       );
 
       providers.onOutput(render);
+      providers.onError(() => renderTray(providers.outputMap));
       render();
       updateGpuUsage();
+      updateBluetoothStatus();
       setInterval(updateGpuUsage, gpuRefreshIntervalMs);
+      setInterval(updateBluetoothStatus, bluetoothRefreshIntervalMs);
     </script>
   </body>
 </html>
