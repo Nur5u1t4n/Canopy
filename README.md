@@ -63,9 +63,17 @@ The bar shows a Bluetooth tray icon (`bar.html`): it turns green when the radio
 is on and muted when it is off, and its tooltip reads "Bluetooth: включён",
 "Bluetooth: выключен", or "Bluetooth: адаптер не найден" when no radio exists.
 Clicking the icon opens the **Bluetooth Menu** popup (`bluetooth-menu.html`),
-which shows the current state, a toggle, the list of paired devices, and a
-button that opens the Windows Bluetooth settings page. Clicking a paired but
-disconnected device also opens the Windows settings page.
+which shows the current state, a toggle, and two device sections:
+
+- **Мои устройства** — the paired devices. Each row shows *Подключено* (green) or
+  *Спарено* (aqua). Clicking a paired but disconnected row opens the Windows
+  settings page, because Windows does not let a script connect an
+  already-paired device (in particular audio devices) — only Settings can.
+- **Доступные** — nearby devices that are not paired yet. The **Сканировать**
+  button runs a fresh scan, and each row has a **Сопрячь** button that pairs the
+  device from the panel.
+
+A settings button opens the Windows Bluetooth settings page.
 
 ### How the toggle works
 
@@ -94,27 +102,42 @@ Zebar does **not** need to run as administrator for this to work.
 
 ```
 & (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\bluetooth.ps1') -Mode <mode>
+& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\bluetooth.ps1') -Mode pair -Id '<device id>'
 ```
 
-It supports three modes and prints compact JSON on stdout:
+It supports five modes and prints compact JSON on stdout:
 
 | Mode | Output |
 | --- | --- |
 | `state` | `{"enabled":true,"present":true}` |
 | `toggle` | flips the radio, then prints the new `state` |
 | `devices` | a JSON array of paired devices, or `[]` |
+| `available` | a JSON array of nearby unpaired devices, or `[]` |
+| `pair` | pairs the device given by `-Id`, then prints `{"status":"<PairingStatus>","paired":true,"name":"Device name"}` |
 
-`present` is `false` when no Bluetooth radio exists. Each device entry is:
+`present` is `false` when no Bluetooth radio exists. Each paired device entry is:
 
 ```json
 { "Id": "<device id>", "Name": "Device name", "Paired": true, "Connected": false }
 ```
 
-`devices` returns `[]` when nothing is paired; an empty list is a normal state,
-not an error. Enumeration uses
-`BluetoothDevice.GetDeviceSelectorFromPairingState($true)` through WinRT, so it
-only returns devices that are actually paired, and it is only queried while the
-radio is on.
+Each available device entry is:
+
+```json
+{ "Id": "<device id>", "Name": "Device name", "Paired": false, "CanPair": true }
+```
+
+`devices` and `available` return `[]` when nothing matches; an empty list is a
+normal state, not an error. Enumeration uses
+`BluetoothDevice.GetDeviceSelectorFromPairingState($true | $false)` through WinRT,
+so `devices` returns only paired devices and `available` only unpaired ones. Both
+are queried only while the radio is on (with the radio off WinRT returns `[]`).
+
+`pair` resolves the id with `DeviceInformation.CreateFromIdAsync`, calls
+`DeviceInformationPairing.PairAsync`, and reports the resulting
+`DevicePairingResult.Status` (for example `Paired` or `Failed`). Only pairing is
+possible from a script; connecting an already-paired device is not exposed by
+Windows and stays in Settings.
 
 The script must stay ASCII-only and be saved without a BOM: Windows PowerShell
 5.1 reads `.ps1` files using the system ANSI code page, so a non-ASCII string
@@ -125,7 +148,9 @@ literal breaks parsing with an `UnexpectedToken` error.
 The Bluetooth privileges in `zpack.json` are deliberately narrow:
 
 - **Canopy Bar** may run `bluetooth.ps1` in `state` and `toggle` modes.
-- **Bluetooth Menu** may also run it in `devices` mode, and may run
+- **Bluetooth Menu** may also run it in `devices`, `available`, and `pair` modes
+  (the `pair` form additionally allows a single `-Id '<device id>'` argument
+  restricted to id-safe characters), and may run
   `Start-Process 'ms-settings:bluetooth'` to open the Windows settings page.
 
 The bar and the menu coordinate over the `canopy-bluetooth`
@@ -149,7 +174,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
 - [ ] The Bluetooth tray icon turns the radio on and off, matching the Windows Settings toggle.
-- [ ] The Bluetooth menu shows the current state, lists paired devices, and its settings button opens Windows Bluetooth settings.
+- [ ] The Bluetooth menu shows the current state, lists paired devices with their connection status, scans for available devices, pairs one from the panel, and its settings button opens Windows Bluetooth settings.
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.

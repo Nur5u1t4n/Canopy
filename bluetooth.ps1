@@ -1,16 +1,18 @@
 <#
 Bluetooth management script for Canopy bar
-Modes: state, toggle, devices
+Modes: state, toggle, devices, available, pair
 
-Uses the WinRT Radio API (Windows.Devices.Radios), the same mechanism the
-Windows Settings Bluetooth toggle uses. This actually turns the radio on/off
-and works from a normal, non-elevated process.
+Uses the WinRT Radio / Bluetooth APIs (Windows.Devices.Radios,
+Windows.Devices.Enumeration) - the same mechanism the Windows Settings
+Bluetooth page uses. Works from a normal, non-elevated process.
 #>
 
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('state', 'toggle', 'devices')]
-    [string]$Mode
+    [ValidateSet('state', 'toggle', 'devices', 'available', 'pair')]
+    [string]$Mode,
+
+    [string]$Id
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +34,8 @@ function Await($WinRtTask, $ResultType) {
 }
 
 [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType=WindowsRuntime] | Out-Null
+[Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType=WindowsRuntime] | Out-Null
+[Windows.Devices.Bluetooth.BluetoothDevice, Windows.Devices.Bluetooth, ContentType=WindowsRuntime] | Out-Null
 
 function Get-BluetoothRadio {
     $radios = Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
@@ -72,10 +76,26 @@ function Set-BluetoothState {
     Start-Sleep -Milliseconds 600
 }
 
-function Get-BluetoothDevices {
-    [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType=WindowsRuntime] | Out-Null
-    [Windows.Devices.Bluetooth.BluetoothDevice, Windows.Devices.Bluetooth, ContentType=WindowsRuntime] | Out-Null
+function Format-DeviceName {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) {
+        return 'Bluetooth device'
+    }
+    return $Name
+}
 
+function ConvertTo-JsonArray {
+    param($Items)
+
+    $items = @($Items)
+    if ($items.Count -eq 0) {
+        return '[]'
+    }
+    ConvertTo-Json -InputObject $items -Compress -Depth 4
+}
+
+function Get-BluetoothDevices {
+    # Paired devices.
     $selector = [Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($true)
     $infos = Await ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($selector)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
 
@@ -90,26 +110,74 @@ function Get-BluetoothDevices {
             # Ignore: a device may be unreachable while the radio is off.
         }
 
-        $name = $info.Name
-        if ([string]::IsNullOrWhiteSpace($name)) {
-            $name = 'Bluetooth device'
-        }
-
         [pscustomobject]@{
             Id        = $info.Id
-            Name      = $name
+            Name      = Format-DeviceName $info.Name
             Paired    = $true
             Connected = [bool]$connected
         }
     }
 
     $devices = @($devices | Sort-Object -Property @{ Expression = 'Connected'; Descending = $true }, 'Name')
+    ConvertTo-JsonArray $devices
+}
 
-    if ($devices.Count -eq 0) {
-        return '[]'
+function Get-AvailableBluetoothDevices {
+    # Nearby devices that are not paired yet.
+    $selector = [Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($false)
+    $infos = Await ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($selector)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+
+    $devices = foreach ($info in $infos) {
+        [pscustomobject]@{
+            Id      = $info.Id
+            Name    = Format-DeviceName $info.Name
+            Paired  = $false
+            CanPair = [bool]$info.Pairing.CanPair
+        }
     }
 
-    ConvertTo-Json -InputObject $devices -Compress -Depth 4
+    $devices = @($devices | Sort-Object -Property 'Name')
+    ConvertTo-JsonArray $devices
+}
+
+function Pair-BluetoothDevice {
+    param([string]$DeviceId)
+
+    if ([string]::IsNullOrWhiteSpace($DeviceId)) {
+        throw 'Device id is required'
+    }
+
+    $name = 'Bluetooth device'
+    try {
+        $info = Await ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($DeviceId)) ([Windows.Devices.Enumeration.DeviceInformation])
+        if (-not $info) {
+            return [pscustomobject]@{ status = 'NotFound'; paired = $false; name = $name }
+        }
+
+        $name = Format-DeviceName $info.Name
+        $result = Await ($info.Pairing.PairAsync()) ([Windows.Devices.Enumeration.DevicePairingResult])
+        $status = $result.Status.ToString()
+    } catch {
+        return [pscustomobject]@{ status = 'Error'; paired = $false; name = $name }
+    }
+
+    Start-Sleep -Milliseconds 500
+
+    $paired = $false
+    try {
+        $fresh = Await ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($DeviceId)) ([Windows.Devices.Enumeration.DeviceInformation])
+        if ($fresh) {
+            $paired = $fresh.Pairing.IsPaired
+        }
+    } catch {
+        # Ignore: the device may disappear right after pairing.
+    }
+
+    [pscustomobject]@{
+        status = $status
+        paired = [bool]$paired
+        name   = $name
+    }
 }
 
 switch ($Mode) {
@@ -126,5 +194,11 @@ switch ($Mode) {
     }
     'devices' {
         Get-BluetoothDevices
+    }
+    'available' {
+        Get-AvailableBluetoothDevices
+    }
+    'pair' {
+        Pair-BluetoothDevice -DeviceId $Id | ConvertTo-Json -Compress
     }
 }

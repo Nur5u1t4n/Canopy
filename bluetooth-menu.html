@@ -12,10 +12,20 @@
         <span id="bluetooth-state" aria-live="polite"></span>
         <button id="bluetooth-toggle" type="button" disabled>Включить</button>
       </header>
-      <div class="bluetooth-menu-section">Устройства</div>
-      <div id="bluetooth-devices" class="bluetooth-devices" role="list" aria-label="Список устройств Bluetooth">
+
+      <div class="bluetooth-menu-section">Мои устройства</div>
+      <div id="bluetooth-paired" class="bluetooth-devices" role="list" aria-label="Спаренные устройства Bluetooth">
         <p class="bluetooth-message">Загрузка...</p>
       </div>
+
+      <div class="bluetooth-menu-section bluetooth-menu-section-row">
+        <span>Доступные</span>
+        <button id="bluetooth-scan" class="bluetooth-scan" type="button" disabled>Сканировать</button>
+      </div>
+      <div id="bluetooth-available" class="bluetooth-devices" role="list" aria-label="Доступные устройства Bluetooth">
+        <p class="bluetooth-message">Нажмите «Сканировать», чтобы найти устройства рядом.</p>
+      </div>
+
       <button id="bluetooth-settings" class="bluetooth-settings" type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
@@ -29,145 +39,231 @@
     <script type="module">
       import * as zebar from 'https://esm.sh/zebar@3.0';
 
+      const BLUETOOTH_SCRIPT =
+        "& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth.ps1')";
+
       const bluetoothChannel = new BroadcastChannel('canopy-bluetooth');
       const bluetoothToggle = document.querySelector('#bluetooth-toggle');
       const bluetoothState = document.querySelector('#bluetooth-state');
-      const bluetoothDevices = document.querySelector('#bluetooth-devices');
+      const bluetoothPaired = document.querySelector('#bluetooth-paired');
+      const bluetoothAvailable = document.querySelector('#bluetooth-available');
+      const bluetoothScan = document.querySelector('#bluetooth-scan');
       const bluetoothSettings = document.querySelector('#bluetooth-settings');
       const bluetoothMessage = document.querySelector('#bluetooth-message');
+
       let blurCloseTimeoutId = null;
       let isMenuVisible = true;
       let currentBluetoothState = { enabled: false, present: false };
       let isToggling = false;
-      let isLoadingDevices = false;
+      let isLoadingPaired = false;
+      let isScanning = false;
 
-      async function loadBluetoothState() {
+      async function runBluetooth(mode, deviceId) {
+        const command = deviceId
+          ? `${BLUETOOTH_SCRIPT} -Mode ${mode} -Id '${deviceId}'`
+          : `${BLUETOOTH_SCRIPT} -Mode ${mode}`;
+        const result = await zebar.shellExec('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          command,
+        ]);
+        if (result.code !== 0) {
+          throw new Error(result.stderr || `PowerShell exited with code ${result.code}`);
+        }
+        return result.stdout;
+      }
+
+      function setMessage(text, isError = false) {
+        bluetoothMessage.textContent = text;
+        bluetoothMessage.classList.toggle('bluetooth-message-error', isError);
+      }
+
+      async function openBluetoothSettings(message) {
         try {
-          const result = await zebar.shellExec('powershell.exe', [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth.ps1') -Mode state`,
-          ]);
-          if (result.code !== 0) {
-            throw new Error(result.stderr || `PowerShell exited with code ${result.code}`);
-          }
-          currentBluetoothState = JSON.parse(result.stdout);
-          updateUI();
-        } catch (error) {
-          console.error('Failed to load Bluetooth state:', error);
-          currentBluetoothState = { enabled: false, present: false };
-          updateUI();
-        }
-      }
-
-      function updateUI() {
-        const { enabled, present } = currentBluetoothState;
-        
-        if (!present) {
-          bluetoothState.textContent = 'Адаптер не найден';
-          bluetoothToggle.textContent = 'Недоступно';
-          bluetoothToggle.disabled = true;
-          bluetoothDevices.innerHTML = '<p class="bluetooth-message">Bluetooth адаптер не обнаружен</p>';
-          return;
-        }
-
-        bluetoothState.textContent = enabled ? 'Включён' : 'Выключен';
-        bluetoothToggle.textContent = enabled ? 'Выключить' : 'Включить';
-        bluetoothToggle.disabled = isToggling;
-
-        if (enabled) {
-          loadDevices();
-        } else {
-          bluetoothDevices.innerHTML = '<p class="bluetooth-message">Bluetooth выключен. Включите, чтобы увидеть устройства.</p>';
-        }
-      }
-
-      async function loadDevices() {
-        if (isLoadingDevices) return;
-        isLoadingDevices = true;
-        bluetoothDevices.innerHTML = '<p class="bluetooth-message">Загрузка устройств...</p>';
-
-        try {
-          const result = await zebar.shellExec('powershell.exe', [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth.ps1') -Mode devices`,
-          ]);
-          if (result.code !== 0) {
-            throw new Error(result.stderr || `PowerShell exited with code ${result.code}`);
-          }
-          const devices = JSON.parse(result.stdout);
-          renderDevices(devices);
-        } catch (error) {
-          console.error('Failed to load Bluetooth devices:', error);
-          bluetoothDevices.innerHTML = `<p class="bluetooth-message" style="color: #e67e80;">Ошибка загрузки: ${String(error)}</p>`;
-        } finally {
-          isLoadingDevices = false;
-        }
-      }
-
-      function renderDevices(devices) {
-        if (!devices || devices.length === 0) {
-          bluetoothDevices.innerHTML =
-            '<p class="bluetooth-message">Нет спаренных устройств. Откройте настройки Bluetooth, чтобы подключить новое.</p>';
-          return;
-        }
-
-        bluetoothDevices.innerHTML = '';
-        for (const device of devices) {
-          const item = document.createElement('div');
-          item.className = 'bluetooth-device';
-          item.dataset.deviceId = device.Id;
-          item.setAttribute('role', 'listitem');
-
-          const nameSpan = document.createElement('span');
-          nameSpan.textContent = device.Name;
-          item.appendChild(nameSpan);
-
-          const stateSpan = document.createElement('span');
-          stateSpan.className = 'bluetooth-device-state';
-          if (device.Connected) {
-            stateSpan.textContent = 'Подключено';
-            stateSpan.style.color = 'var(--green)';
-          } else if (device.Paired) {
-            stateSpan.textContent = 'Спарено';
-            stateSpan.style.color = 'var(--aqua)';
-          } else {
-            stateSpan.textContent = 'Доступно';
-            stateSpan.style.color = 'var(--yellow)';
-          }
-          item.appendChild(stateSpan);
-
-          // Click to connect/pair
-          if (!device.Connected) {
-            item.style.cursor = 'pointer';
-            item.addEventListener('click', () => connectDevice(device.Id, device.Name));
-          }
-
-          bluetoothDevices.appendChild(item);
-        }
-      }
-
-      async function connectDevice(deviceId, deviceName) {
-        bluetoothMessage.textContent = `Подключение к ${deviceName}...`;
-        bluetoothMessage.classList.remove('bluetooth-message-error');
-
-        try {
-          // Open Windows Bluetooth settings for pairing/connecting
           await zebar.shellExec('powershell.exe', [
             '-NoProfile',
             '-NonInteractive',
             '-Command',
             `Start-Process 'ms-settings:bluetooth'`,
           ]);
-          bluetoothMessage.textContent = `Открыты настройки для подключения к ${deviceName}`;
+          if (message) setMessage(message);
           await setMenuVisibility(false);
         } catch (error) {
           console.error('Failed to open Bluetooth settings:', error);
-          bluetoothMessage.textContent = `Ошибка: ${String(error)}`;
-          bluetoothMessage.classList.add('bluetooth-message-error');
+          setMessage(`Ошибка: ${String(error)}`, true);
+        }
+      }
+
+      async function loadBluetoothState() {
+        try {
+          currentBluetoothState = JSON.parse(await runBluetooth('state'));
+        } catch (error) {
+          console.error('Failed to load Bluetooth state:', error);
+          currentBluetoothState = { enabled: false, present: false };
+          setMessage(`Ошибка: ${String(error)}`, true);
+        }
+        updateUI();
+      }
+
+      function updateUI() {
+        const { enabled, present } = currentBluetoothState;
+
+        if (!present) {
+          bluetoothState.textContent = 'Адаптер не найден';
+          bluetoothToggle.textContent = 'Недоступно';
+          bluetoothToggle.disabled = true;
+          bluetoothScan.disabled = true;
+          bluetoothPaired.innerHTML =
+            '<p class="bluetooth-message">Bluetooth адаптер не обнаружен</p>';
+          bluetoothAvailable.innerHTML = '';
+          return;
+        }
+
+        bluetoothState.textContent = enabled ? 'Включён' : 'Выключен';
+        bluetoothToggle.textContent = enabled ? 'Выключить' : 'Включить';
+        bluetoothToggle.disabled = isToggling;
+        bluetoothScan.disabled = !enabled || isScanning;
+
+        if (enabled) {
+          loadPairedDevices();
+        } else {
+          bluetoothPaired.innerHTML =
+            '<p class="bluetooth-message">Bluetooth выключен. Включите, чтобы увидеть устройства.</p>';
+          bluetoothAvailable.innerHTML =
+            '<p class="bluetooth-message">Bluetooth выключен.</p>';
+        }
+      }
+
+      async function loadPairedDevices() {
+        if (isLoadingPaired) return;
+        isLoadingPaired = true;
+        bluetoothPaired.innerHTML = '<p class="bluetooth-message">Загрузка устройств...</p>';
+
+        try {
+          const devices = JSON.parse(await runBluetooth('devices'));
+          renderPairedDevices(devices);
+        } catch (error) {
+          console.error('Failed to load paired Bluetooth devices:', error);
+          bluetoothPaired.innerHTML = `<p class="bluetooth-message bluetooth-message-error">Ошибка загрузки: ${String(error)}</p>`;
+        } finally {
+          isLoadingPaired = false;
+        }
+      }
+
+      async function loadAvailableDevices() {
+        if (isScanning || !currentBluetoothState.enabled) return;
+        isScanning = true;
+        bluetoothScan.disabled = true;
+        bluetoothScan.textContent = 'Сканирование...';
+        bluetoothAvailable.innerHTML = '<p class="bluetooth-message">Поиск устройств...</p>';
+
+        try {
+          const devices = JSON.parse(await runBluetooth('available'));
+          renderAvailableDevices(devices);
+        } catch (error) {
+          console.error('Failed to scan Bluetooth devices:', error);
+          bluetoothAvailable.innerHTML = `<p class="bluetooth-message bluetooth-message-error">Ошибка поиска: ${String(error)}</p>`;
+        } finally {
+          isScanning = false;
+          bluetoothScan.textContent = 'Сканировать';
+          bluetoothScan.disabled = !currentBluetoothState.enabled;
+        }
+      }
+
+      function renderPairedDevices(devices) {
+        bluetoothPaired.innerHTML = '';
+        if (!devices || devices.length === 0) {
+          bluetoothPaired.innerHTML =
+            '<p class="bluetooth-message">Нет спаренных устройств.</p>';
+          return;
+        }
+
+        for (const device of devices) {
+          const item = document.createElement('div');
+          item.className = 'bluetooth-device';
+          item.setAttribute('role', 'listitem');
+
+          const name = document.createElement('span');
+          name.className = 'bluetooth-device-name';
+          name.textContent = device.Name;
+          item.appendChild(name);
+
+          const state = document.createElement('span');
+          state.className = 'bluetooth-device-state';
+          if (device.Connected) {
+            state.textContent = 'Подключено';
+            state.style.color = 'var(--green)';
+          } else {
+            state.textContent = 'Спарено';
+            state.style.color = 'var(--aqua)';
+          }
+          item.appendChild(state);
+
+          if (!device.Connected) {
+            item.classList.add('bluetooth-device-clickable');
+            item.title = 'Подключение откроется в настройках Windows';
+            item.addEventListener('click', () =>
+              openBluetoothSettings(`Открываю настройки для подключения к «${device.Name}».`),
+            );
+          }
+
+          bluetoothPaired.appendChild(item);
+        }
+      }
+
+      function renderAvailableDevices(devices) {
+        bluetoothAvailable.innerHTML = '';
+        if (!devices || devices.length === 0) {
+          bluetoothAvailable.innerHTML =
+            '<p class="bluetooth-message">Устройства не найдены. Убедитесь, что они рядом и в режиме сопряжения, затем нажмите «Сканировать» снова.</p>';
+          return;
+        }
+
+        for (const device of devices) {
+          const item = document.createElement('div');
+          item.className = 'bluetooth-device';
+          item.setAttribute('role', 'listitem');
+
+          const name = document.createElement('span');
+          name.className = 'bluetooth-device-name';
+          name.textContent = device.Name;
+          item.appendChild(name);
+
+          const pairButton = document.createElement('button');
+          pairButton.type = 'button';
+          pairButton.className = 'bluetooth-pair';
+          pairButton.textContent = 'Сопрячь';
+          if (device.CanPair === false) {
+            pairButton.title = 'Устройство сейчас не готово к сопряжению';
+          }
+          pairButton.addEventListener('click', () =>
+            pairDevice(device.Id, device.Name, pairButton),
+          );
+          item.appendChild(pairButton);
+
+          bluetoothAvailable.appendChild(item);
+        }
+      }
+
+      async function pairDevice(deviceId, deviceName, button) {
+        if (!deviceId) return;
+        button.disabled = true;
+        setMessage(`Сопряжение с «${deviceName}»...`);
+
+        try {
+          const result = JSON.parse(await runBluetooth('pair', deviceId));
+          if (result.paired) {
+            setMessage(`«${deviceName}» сопряжено.`);
+          } else {
+            setMessage(`Не удалось сопрячь «${deviceName}» (${result.status}).`);
+          }
+          await loadPairedDevices();
+          await loadAvailableDevices();
+        } catch (error) {
+          console.error('Failed to pair Bluetooth device:', error);
+          setMessage(`Ошибка сопряжения: ${String(error)}`, true);
+          button.disabled = false;
         }
       }
 
@@ -175,26 +271,15 @@
         if (isToggling || !currentBluetoothState.present) return;
         isToggling = true;
         bluetoothToggle.disabled = true;
-        bluetoothMessage.textContent = '';
+        setMessage('');
 
         try {
-          const result = await zebar.shellExec('powershell.exe', [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth.ps1') -Mode toggle`,
-          ]);
-          if (result.code !== 0) {
-            throw new Error(result.stderr || `PowerShell exited with code ${result.code}`);
-          }
-          currentBluetoothState = JSON.parse(result.stdout);
+          currentBluetoothState = JSON.parse(await runBluetooth('toggle'));
           updateUI();
-          bluetoothMessage.textContent = currentBluetoothState.enabled ? 'Bluetooth включён' : 'Bluetooth выключен';
+          setMessage(currentBluetoothState.enabled ? 'Bluetooth включён' : 'Bluetooth выключен');
         } catch (error) {
           console.error('Failed to toggle Bluetooth:', error);
-          bluetoothMessage.textContent = `Ошибка: ${String(error)}`;
-          bluetoothMessage.classList.add('bluetooth-message-error');
-          // Reload state to sync
+          setMessage(`Ошибка: ${String(error)}`, true);
           await loadBluetoothState();
         } finally {
           isToggling = false;
@@ -211,13 +296,12 @@
             await widgetWindow.hide();
           }
           isMenuVisible = visible;
-          bluetoothMessage.textContent = '';
-          bluetoothMessage.classList.remove('bluetooth-message-error');
+          setMessage('');
+          if (visible) loadBluetoothState();
           return true;
         } catch (error) {
           console.error('Failed to change Bluetooth menu visibility:', error);
-          bluetoothMessage.textContent = `Не удалось ${visible ? 'показать' : 'скрыть'} меню: ${String(error)}`;
-          bluetoothMessage.classList.add('bluetooth-message-error');
+          setMessage(`Не удалось ${visible ? 'показать' : 'скрыть'} меню: ${String(error)}`, true);
           return false;
         }
       }
@@ -230,22 +314,8 @@
       }
 
       bluetoothToggle.addEventListener('click', toggleBluetooth);
-
-      bluetoothSettings.addEventListener('click', async () => {
-        try {
-          await zebar.shellExec('powershell.exe', [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `Start-Process 'ms-settings:bluetooth'`,
-          ]);
-          await setMenuVisibility(false);
-        } catch (error) {
-          console.error('Failed to open Bluetooth settings:', error);
-          bluetoothMessage.textContent = `Ошибка: ${String(error)}`;
-          bluetoothMessage.classList.add('bluetooth-message-error');
-        }
-      });
+      bluetoothScan.addEventListener('click', loadAvailableDevices);
+      bluetoothSettings.addEventListener('click', () => openBluetoothSettings());
 
       bluetoothChannel.addEventListener('message', event => {
         if (event.data?.type === 'cancel-blur-close') {

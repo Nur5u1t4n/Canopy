@@ -343,7 +343,7 @@
         "shellCommands": [
           {
             "program": "powershell.exe",
-            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth\\.ps1'\\) -Mode (state|toggle|devices)$"
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth\\.ps1'\\) -Mode (state|toggle|devices|available|pair)( -Id '[A-Za-z0-9#:_.&?-]+')?$"
           },
           {
             "program": "powershell.exe",

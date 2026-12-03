@@ -1457,6 +1457,41 @@ button.tray-item:disabled {
   text-transform: uppercase;
 }
 
+.bluetooth-menu-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bluetooth-scan {
+  padding: 2px 8px;
+  color: var(--aqua);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.bluetooth-scan:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--bg-hover);
+  border-color: var(--muted);
+}
+
+.bluetooth-scan:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .bluetooth-devices {
   flex: 1;
   overflow-y: auto;
@@ -1493,6 +1528,34 @@ button.tray-item:disabled {
   font-size: 10px;
 }
 
+.bluetooth-device-clickable {
+  cursor: pointer;
+}
+
+.bluetooth-pair {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  color: var(--bg);
+  background: var(--green);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.bluetooth-pair:hover:not(:disabled) {
+  background: var(--aqua);
+}
+
+.bluetooth-pair:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .bluetooth-settings {
   display: block;
   width: 100%;
@@ -1524,4 +1587,8 @@ button.tray-item:disabled {
   color: var(--muted);
   font-size: 10px;
   text-align: center;
+}
+
+.bluetooth-message-error {
+  color: #e67e80;
 }
