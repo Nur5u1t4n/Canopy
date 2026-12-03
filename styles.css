@@ -216,7 +216,7 @@ button:focus-visible {
 
 .right {
   height: 100%;
-  gap: 12px;
+  gap: 8px;
 }
 
 .media-controls {
@@ -230,6 +230,13 @@ button:focus-visible {
 
 .media-controls[hidden] {
   display: none;
+}
+
+.center .media-controls {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 12px);
+  height: 100%;
 }
 
 .media-artwork {
@@ -356,14 +363,23 @@ button:focus-visible {
 }
 
 .metric {
-  gap: 6px;
+  gap: 4px;
 }
 
 .metric-label {
+  display: grid;
+  place-items: center;
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+}
+
+.metric-label svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .cpu-label {
@@ -383,9 +399,9 @@ button:focus-visible {
 }
 
 .metric-value {
-  min-width: 27px;
+  min-width: 22px;
   color: var(--fg);
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
