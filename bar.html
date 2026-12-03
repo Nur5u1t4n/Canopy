@@ -163,7 +163,7 @@
           </span>
           <button
             id="tray-sound"
-            class="tray-item tray-sound-item"
+            class="tray-item"
             type="button"
             data-state="unknown"
             aria-label="Звук: состояние неизвестно"
@@ -176,9 +176,6 @@
               <path d="M18.5 6.5a8 8 0 0 1 0 11" />
               <path class="tray-slash" d="M4 20 20 4" />
             </svg>
-            <span class="tray-volume" aria-hidden="true" hidden>
-              <span class="tray-volume-fill"></span>
-            </span>
           </button>
           <span
             id="tray-microphone"
@@ -287,8 +284,6 @@
       const trayWifi = document.querySelector('#tray-wifi');
       const trayBluetooth = document.querySelector('#tray-bluetooth');
       const traySound = document.querySelector('#tray-sound');
-      const traySoundVolume = traySound.querySelector('.tray-volume');
-      const traySoundVolumeFill = traySound.querySelector('.tray-volume-fill');
       const trayMicrophone = document.querySelector('#tray-microphone');
       const trayBattery = document.querySelector('#tray-battery');
       const trayBatteryLevel = trayBattery.querySelector('.tray-battery-level');
@@ -310,9 +305,12 @@
       let bluetoothStatus = null;
       let isBluetoothPollInProgress = false;
       let lastBluetoothPollError = null;
+      const soundVolumeStep = 5;
       let isSoundToggleInProgress = false;
-      let soundToggleError = false;
-      let soundToggleErrorTimeoutId = null;
+      let isSoundVolumeApplyInProgress = false;
+      let soundVolumeTarget = null;
+      let soundActionError = false;
+      let soundActionErrorTimeoutId = null;
       let gpuAdapters = null;
       let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
@@ -667,19 +665,17 @@
         }
 
         const playback = output.audio?.defaultPlaybackDevice;
-        traySoundVolume.hidden = !playback || Boolean(providers.errorMap.audio);
         traySound.setAttribute('aria-pressed', 'false');
         if (providers.errorMap.audio) {
           setTrayItem(traySound, 'error', 'Звук: данные недоступны');
-        } else if (soundToggleError) {
-          setTrayItem(traySound, 'error', 'Звук: не удалось переключить');
+        } else if (soundActionError) {
+          setTrayItem(traySound, 'error', 'Звук: не удалось изменить');
         } else if (!output.audio) {
           setTrayItem(traySound, 'unknown', 'Звук: состояние неизвестно');
         } else if (!playback) {
           setTrayItem(traySound, 'off', 'Звук: устройство не найдено');
         } else {
           const volume = Math.max(0, Math.min(100, Math.round(playback.volume)));
-          traySoundVolumeFill.style.width = playback.isMuted ? '0%' : `${volume}%`;
           traySound.setAttribute('aria-pressed', String(playback.isMuted));
           if (playback.isMuted) {
             setTrayItem(
@@ -740,12 +736,25 @@
         }
       }
 
-      function clearSoundToggleError() {
-        soundToggleError = false;
-        if (soundToggleErrorTimeoutId !== null) {
-          clearTimeout(soundToggleErrorTimeoutId);
-          soundToggleErrorTimeoutId = null;
+      function clearSoundActionError() {
+        soundActionError = false;
+        if (soundActionErrorTimeoutId !== null) {
+          clearTimeout(soundActionErrorTimeoutId);
+          soundActionErrorTimeoutId = null;
         }
+      }
+
+      function showSoundActionError(message, error) {
+        console.error(message, error);
+        soundActionError = true;
+        if (soundActionErrorTimeoutId !== null) {
+          clearTimeout(soundActionErrorTimeoutId);
+        }
+        soundActionErrorTimeoutId = setTimeout(() => {
+          soundActionErrorTimeoutId = null;
+          soundActionError = false;
+          renderTray(providers.outputMap);
+        }, 2000);
       }
 
       async function toggleSoundMute() {
@@ -759,23 +768,65 @@
 
         try {
           await audio.setMute(!playback.isMuted);
-          clearSoundToggleError();
+          clearSoundActionError();
         } catch (error) {
-          console.error('Failed to toggle sound mute:', error);
-          soundToggleError = true;
-          if (soundToggleErrorTimeoutId !== null) {
-            clearTimeout(soundToggleErrorTimeoutId);
-          }
-          soundToggleErrorTimeoutId = setTimeout(() => {
-            soundToggleErrorTimeoutId = null;
-            soundToggleError = false;
-            renderTray(providers.outputMap);
-          }, 2000);
+          showSoundActionError('Failed to toggle sound mute:', error);
         } finally {
           isSoundToggleInProgress = false;
           traySound.disabled = false;
           renderTray(providers.outputMap);
         }
+      }
+
+      async function applySoundVolume() {
+        if (isSoundVolumeApplyInProgress) return;
+        const audio = providers.raw.audio.output;
+        const playback = audio?.defaultPlaybackDevice;
+        if (!playback || typeof audio?.setVolume !== 'function') return;
+
+        isSoundVolumeApplyInProgress = true;
+        let isMuted = playback.isMuted;
+
+        try {
+          while (soundVolumeTarget !== null) {
+            const target = soundVolumeTarget;
+            await audio.setVolume(target);
+            if (soundVolumeTarget === target) {
+              soundVolumeTarget = null;
+            }
+            if (target > 0 && isMuted) {
+              await audio.setMute(false);
+              isMuted = false;
+            }
+          }
+          clearSoundActionError();
+        } catch (error) {
+          soundVolumeTarget = null;
+          showSoundActionError('Failed to change sound volume:', error);
+        } finally {
+          isSoundVolumeApplyInProgress = false;
+          renderTray(providers.outputMap);
+        }
+      }
+
+      function handleSoundWheel(event) {
+        if (event.cancelable) event.preventDefault();
+        const audio = providers.raw.audio.output;
+        const playback = audio?.defaultPlaybackDevice;
+        if (!playback || typeof audio?.setVolume !== 'function') return;
+
+        const direction = Math.sign(event.deltaY);
+        if (direction === 0) return;
+
+        const baseVolume = soundVolumeTarget ?? Math.round(playback.volume);
+        const nextVolume = Math.max(
+          0,
+          Math.min(100, baseVolume - direction * soundVolumeStep),
+        );
+        if (nextVolume === baseVolume) return;
+
+        soundVolumeTarget = nextVolume;
+        applySoundVolume();
       }
 
       async function updateBluetoothStatus() {
@@ -1077,6 +1128,7 @@
         ),
       );
       traySound.addEventListener('click', toggleSoundMute);
+      traySound.addEventListener('wheel', handleSoundWheel, { passive: false });
 
       providers.onOutput(render);
       providers.onError(() => renderTray(providers.outputMap));
