@@ -23,8 +23,7 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css",
-        "*.ps1"
+        "*.css"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -38,7 +37,7 @@
           },
           {
             "program": "powershell.exe",
-            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth-status\\.ps1'\\)$"
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth\\.ps1'\\) -Mode (state|toggle)$"
           }
         ]
       },
@@ -313,6 +312,53 @@
           "offsetY": "0px",
           "width": "760px",
           "height": "680px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bluetooth Menu",
+      "htmlPath": "./bluetooth-menu.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth\\.ps1'\\) -Mode (state|toggle|devices)$"
+          },
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command Start-Process 'ms-settings:bluetooth'$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "Bluetooth menu",
+          "anchor": "top_right",
+          "offsetX": "-8px",
+          "offsetY": "44px",
+          "width": "280px",
+          "height": "360px",
           "monitorSelection": {
             "type": "primary"
           },

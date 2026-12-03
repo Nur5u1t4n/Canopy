@@ -457,7 +457,7 @@ button.tray-item:disabled {
 }
 
 .tray-item[data-state='on'] {
-  color: var(--aqua);
+  color: var(--green);
 }
 
 .tray-item[data-state='charging'] {
@@ -1381,4 +1381,147 @@ button.tray-item:disabled {
 
 .keybindings-status:empty {
   display: none;
+}
+
+/* ── Bluetooth Menu ─────────────────────────────────────────────── */
+
+.bluetooth-menu-page {
+  padding: 8px;
+}
+
+.bluetooth-menu {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 8px rgb(0 0 0 / 32%),
+    inset 0 -1px 0 rgb(255 255 255 / 4%);
+}
+
+.bluetooth-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bluetooth-menu-header strong {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bluetooth-menu-header #bluetooth-state {
+  margin-left: 7px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#bluetooth-toggle {
+  min-height: 26px;
+  padding: 0 10px;
+  color: var(--bg);
+  background: var(--green);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+#bluetooth-toggle:hover:not(:disabled) {
+  background: var(--aqua);
+}
+
+#bluetooth-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bluetooth-menu-section {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bluetooth-devices {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.bluetooth-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  transition: background-color 100ms ease;
+}
+
+.bluetooth-device:hover {
+  background: var(--bg-hover);
+}
+
+.bluetooth-device span:first-child {
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bluetooth-device-state {
+  flex: 0 0 auto;
+  color: var(--aqua);
+  font-size: 10px;
+}
+
+.bluetooth-settings {
+  display: block;
+  width: 100%;
+  min-height: 30px;
+  margin-top: 10px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.bluetooth-settings:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+  border-color: var(--muted);
+}
+
+.bluetooth-message {
+  margin-top: 6px;
+  min-height: 14px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
 }
