@@ -411,6 +411,21 @@ button:focus-visible {
   display: none;
 }
 
+.tray-battery-item {
+  display: flex;
+  width: auto;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.tray-value {
+  min-width: 26px;
+  text-align: right;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
 .tray-item svg {
   width: 14px;
   height: 14px;

@@ -192,7 +192,7 @@
           </span>
           <span
             id="tray-battery"
-            class="tray-item"
+            class="tray-item tray-battery-item"
             role="img"
             data-state="unknown"
             aria-label="Батарея: состояние неизвестно"
@@ -219,6 +219,7 @@
                 stroke="none"
               />
             </svg>
+            <span class="tray-value" aria-hidden="true">--%</span>
           </span>
         </div>
         <button
@@ -285,6 +286,7 @@
       const trayMicrophone = document.querySelector('#tray-microphone');
       const trayBattery = document.querySelector('#tray-battery');
       const trayBatteryLevel = trayBattery.querySelector('.tray-battery-level');
+      const trayBatteryValue = trayBattery.querySelector('.tray-value');
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const calendarChannel = new BroadcastChannel('canopy-calendar');
       const gpuTooltipChannel = new BroadcastChannel('canopy-gpu-tooltip');
@@ -706,6 +708,7 @@
         );
         const levelWidth = Math.max(0, Math.min(11, Math.round(charge / 100 * 11)));
         trayBatteryLevel.setAttribute('width', String(levelWidth));
+        trayBatteryValue.textContent = `${charge}%`;
         if (battery.isCharging) {
           setTrayItem(trayBattery, 'charging', `Батарея: ${charge}%, зарядка`);
         } else if (charge <= 20) {
