@@ -2,7 +2,7 @@
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.3.1/resources/zpack-schema.json",
   "name": "Canopy",
   "version": "0.0.1",
-  "description": "An Everforest top bar, folder launcher, and Windows power menu for GlazeWM.",
+  "description": "An Everforest top bar, folder launcher, hotkey reference, and Windows power menu for GlazeWM.",
   "tags": [
     "topbar",
     "everforest",
@@ -228,6 +228,49 @@
           "offsetY": "44px",
           "width": "230px",
           "height": "274px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Keybindings",
+      "htmlPath": "./keybindings.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command Get-Content -Raw -LiteralPath \"\\$env:USERPROFILE\\\\\\.glzr\\\\glazewm\\\\config\\.yaml\"$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "Keybindings",
+          "anchor": "center",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "760px",
+          "height": "680px",
           "monitorSelection": {
             "type": "primary"
           },

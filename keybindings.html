@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="keybindings-page">
+    <main class="keybindings-menu" role="dialog" aria-label="Сочетания клавиш GlazeWM">
+      <header class="keybindings-header">
+        <div>
+          <p class="keybindings-eyebrow">CANOPY / GLAZEWM</p>
+          <h1>Сочетания клавиш</h1>
+        </div>
+        <div class="keybindings-header-actions">
+          <span class="keybindings-close-hint"><kbd>Esc</kbd></span>
+          <button
+            id="keybindings-close"
+            class="keybindings-close"
+            type="button"
+          >
+            Закрыть
+          </button>
+        </div>
+      </header>
+
+      <label class="keybindings-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <input
+          id="keybindings-search"
+          type="search"
+          autofocus
+          placeholder="Поиск по действию или сочетанию..."
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Поиск сочетаний клавиш"
+        />
+      </label>
+
+      <nav
+        id="keybindings-categories"
+        class="keybindings-categories"
+        aria-label="Категории сочетаний"
+      ></nav>
+
+      <section
+        id="keybindings-list"
+        class="keybindings-list"
+        aria-label="Список сочетаний"
+        aria-live="polite"
+      ></section>
+
+      <footer class="keybindings-footer">
+        <span id="keybindings-count">Загрузка сочетаний...</span>
+        <span>Источник: конфигурация GlazeWM</span>
+      </footer>
+      <p
+        id="keybindings-status"
+        class="keybindings-status"
+        role="status"
+        aria-live="polite"
+      ></p>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const searchInput = document.querySelector('#keybindings-search');
+      const categoryNav = document.querySelector('#keybindings-categories');
+      const bindingList = document.querySelector('#keybindings-list');
+      const bindingCount = document.querySelector('#keybindings-count');
+      const status = document.querySelector('#keybindings-status');
+      const directions = {
+        left: 'влево',
+        right: 'вправо',
+        up: 'вверх',
+        down: 'вниз',
+      };
+      const keyLabels = {
+        alt: 'Alt',
+        ctrl: 'Ctrl',
+        escape: 'Esc',
+        enter: 'Enter',
+        left: '←',
+        lwin: 'Win',
+        rwin: 'Win',
+        right: '→',
+        shift: 'Shift',
+        space: 'Space',
+        tab: 'Tab',
+        up: '↑',
+        down: '↓',
+      };
+      let bindings = [];
+      let activeCategory = 'Все';
+      let isClosing = false;
+      const keybindingsCloseButton = document.querySelector(
+        '#keybindings-close',
+      );
+      const bindingsCacheKey = 'canopy-keybindings-cache-v1';
+      searchInput.value = '';
+
+      function parseYamlList(value) {
+        return [...value.matchAll(/'((?:[^']|'')*)'/g)].map(match =>
+          match[1].replaceAll("''", "'"),
+        );
+      }
+
+      function parseKeybindings(config) {
+        const lines = config.split(/\r?\n/);
+        const sections = [];
+
+        for (let index = 0; index < lines.length; index += 1) {
+          const sectionMatch = lines[index].match(/^(\s*)keybindings:\s*$/);
+          if (sectionMatch) {
+            sections.push({
+              index,
+              indent: sectionMatch[1].length,
+            });
+          }
+        }
+
+        const entries = [];
+        for (const section of sections) {
+          let mode = '';
+          if (section.indent > 0) {
+            for (let index = section.index - 1; index >= 0; index -= 1) {
+              const modeMatch = lines[index].match(
+                /^\s*-\s+name:\s*'([^']+)'/,
+              );
+              if (modeMatch) {
+                mode = modeMatch[1];
+                break;
+              }
+              if (/^\S/.test(lines[index])) break;
+            }
+          }
+
+          for (
+            let index = section.index + 1;
+            index < lines.length;
+            index += 1
+          ) {
+            const line = lines[index];
+            if (line.trim() && !/^\s/.test(line)) break;
+
+            const commandMatch = line.match(
+              /^\s*-\s+commands:\s*(\[[^\]]*\])\s*$/,
+            );
+            if (!commandMatch) continue;
+
+            const commands = parseYamlList(commandMatch[1]);
+            let shortcutList = null;
+            for (
+              let nextIndex = index + 1;
+              nextIndex < lines.length;
+              nextIndex += 1
+            ) {
+              const nextLine = lines[nextIndex];
+              if (nextLine.trim() && !/^\s/.test(nextLine)) break;
+              if (/^\s*-\s+commands:/.test(nextLine)) break;
+
+              const shortcutMatch = nextLine.match(
+                /^\s+bindings:\s*(\[[^\]]*\])\s*$/,
+              );
+              if (shortcutMatch) {
+                shortcutList = parseYamlList(shortcutMatch[1]);
+                index = nextIndex;
+                break;
+              }
+            }
+
+            if (commands.length === 0 || !shortcutList?.length) {
+              throw new Error('В конфигурации найдена неполная привязка клавиш.');
+            }
+
+            for (const shortcut of shortcutList) {
+              entries.push({
+                category: getCategory(commands, mode),
+                commands,
+                label: describeCommands(commands),
+                mode,
+                shortcut,
+              });
+            }
+          }
+        }
+
+        if (entries.length === 0) {
+          throw new Error('В конфигурации GlazeWM не найдены сочетания клавиш.');
+        }
+        return entries;
+      }
+
+      function getCategory(commands, mode) {
+        if (mode) return `Режим «${mode}»`;
+        if (commands.some(command => command.startsWith('shell-exec '))) {
+          return 'Запуск приложений';
+        }
+        if (
+          commands.some(command =>
+            /^(focus --(?:next|prev|recent)-workspace|focus --workspace|move-workspace|move --workspace)/.test(
+              command,
+            ),
+          )
+        ) {
+          return 'Рабочие столы';
+        }
+        if (commands.some(command => command.startsWith('focus '))) {
+          return 'Навигация';
+        }
+        if (
+          commands.some(command =>
+            /^(wm-|toggle-tiling-direction)/.test(command),
+          )
+        ) {
+          return 'GlazeWM';
+        }
+        return 'Окна';
+      }
+
+      function describeCommands(commands) {
+        return commands.map(describeCommand).join(' → ');
+      }
+
+      function describeCommand(command) {
+        let match = command.match(/^focus --direction (\w+)$/);
+        if (match) return `Перейти к окну ${directions[match[1]] ?? match[1]}`;
+
+        match = command.match(/^move --direction (\w+)$/);
+        if (match) return `Переместить окно ${directions[match[1]] ?? match[1]}`;
+
+        match = command.match(/^move-workspace --direction (\w+)$/);
+        if (match) {
+          return `Переместить рабочий стол ${directions[match[1]] ?? match[1]}`;
+        }
+
+        match = command.match(/^resize --(width|height) ([+-])(\d+)%$/);
+        if (match) {
+          const dimension = match[1] === 'width' ? 'ширину' : 'высоту';
+          const change = match[2] === '+' ? 'Увеличить' : 'Уменьшить';
+          return `${change} ${dimension} окна на ${match[3]}%`;
+        }
+
+        match = command.match(/^focus --workspace (\S+)$/);
+        if (match) return `Перейти на рабочий стол ${match[1]}`;
+
+        if (command === 'focus --next-active-workspace') {
+          return 'Перейти на следующий активный рабочий стол';
+        }
+        if (command === 'focus --prev-active-workspace') {
+          return 'Перейти на предыдущий активный рабочий стол';
+        }
+        if (command === 'focus --recent-workspace') {
+          return 'Вернуться на предыдущий рабочий стол';
+        }
+
+        match = command.match(/^move --workspace (\S+)$/);
+        if (match) return `Переместить окно на рабочий стол ${match[1]}`;
+
+        match = command.match(/^shell-exec\s+(.+)$/);
+        if (match) {
+          const program = match[1].split(/[\\/]/).pop().replace(/\.exe$/i, '');
+          if (/^zebar$/i.test(program)) return 'Открыть справочник сочетаний';
+          if (/^brave$/i.test(program)) return 'Запустить Brave';
+          if (/^alacritty$/i.test(program)) return 'Запустить Alacritty';
+          return `Запустить ${program}`;
+        }
+
+        const descriptions = {
+          'close': 'Закрыть окно',
+          'toggle-fullscreen': 'Переключить полноэкранный режим',
+          'toggle-minimized': 'Свернуть или восстановить окно',
+          'toggle-tiling': 'Переключить режим раскладки',
+          'toggle-tiling-direction': 'Изменить направление раскладки',
+          'wm-cycle-focus': 'Переключить тип фокуса',
+          'wm-disable-binding-mode --name resize': 'Выйти из режима изменения размера',
+          'wm-enable-binding-mode --name resize': 'Включить режим изменения размера',
+          'wm-exit': 'Завершить GlazeWM',
+          'wm-redraw': 'Перерисовать окна',
+          'wm-reload-config': 'Перезагрузить конфигурацию',
+          'wm-toggle-pause': 'Приостановить или возобновить GlazeWM',
+        };
+        if (descriptions[command]) return descriptions[command];
+        if (command.startsWith('toggle-floating')) {
+          return 'Переключить плавающий режим';
+        }
+        return command;
+      }
+
+      function formatKey(key) {
+        return keyLabels[key.toLowerCase()] ?? key.toUpperCase();
+      }
+
+      function renderShortcut(shortcut) {
+        const combo = document.createElement('span');
+        combo.className = 'keybinding-combo';
+        for (const key of shortcut.split('+')) {
+          const keycap = document.createElement('kbd');
+          keycap.textContent = formatKey(key);
+          combo.append(keycap);
+        }
+        return combo;
+      }
+
+      function render() {
+        const query = searchInput.value.trim().toLocaleLowerCase('ru');
+        const filtered = bindings.filter(binding => {
+          const matchesCategory =
+            activeCategory === 'Все' || binding.category === activeCategory;
+          const searchable = [
+            binding.category,
+            binding.label,
+            binding.shortcut,
+            ...binding.commands,
+          ]
+            .join(' ')
+            .toLocaleLowerCase('ru');
+          return matchesCategory && searchable.includes(query);
+        });
+
+        bindingList.replaceChildren();
+        for (const binding of filtered) {
+          const row = document.createElement('article');
+          row.className = 'keybinding-row';
+
+          const description = document.createElement('div');
+          description.className = 'keybinding-description';
+          const label = document.createElement('strong');
+          label.textContent = binding.label;
+          description.append(label);
+          if (binding.mode) {
+            const mode = document.createElement('span');
+            mode.className = 'keybinding-mode';
+            mode.textContent = `Режим: ${
+              binding.mode === 'resize' ? 'изменения размера' : binding.mode
+            }`;
+            description.append(mode);
+          }
+
+          const shortcut = renderShortcut(binding.shortcut);
+          row.append(description, shortcut);
+          bindingList.append(row);
+        }
+
+        bindingCount.textContent = `Показано ${filtered.length} из ${bindings.length}`;
+        if (filtered.length === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'keybindings-empty';
+          empty.textContent = 'Ничего не найдено. Измените запрос или категорию.';
+          bindingList.append(empty);
+        }
+      }
+
+      function renderCategories() {
+        const categories = [
+          'Все',
+          ...new Set(bindings.map(binding => binding.category)),
+        ];
+        categoryNav.replaceChildren();
+
+        for (const category of categories) {
+          const button = document.createElement('button');
+          button.className = 'keybindings-category';
+          button.type = 'button';
+          button.textContent = category;
+          button.setAttribute(
+            'aria-pressed',
+            String(category === activeCategory),
+          );
+          button.addEventListener('click', () => {
+            activeCategory = category;
+            renderCategories();
+            render();
+          });
+          categoryNav.append(button);
+        }
+      }
+
+      function renderBindings(config) {
+        bindings = parseKeybindings(config);
+        renderCategories();
+        render();
+      }
+
+      function loadCachedBindings() {
+        let cachedBindings;
+        try {
+          cachedBindings = localStorage.getItem(bindingsCacheKey);
+        } catch (error) {
+          console.error('Failed to read cached GlazeWM keybindings:', error);
+          return false;
+        }
+        if (!cachedBindings) return false;
+
+        try {
+          const parsed = JSON.parse(cachedBindings);
+          if (
+            !Array.isArray(parsed) ||
+            parsed.some(
+              binding =>
+                typeof binding.category !== 'string' ||
+                typeof binding.label !== 'string' ||
+                typeof binding.shortcut !== 'string' ||
+                !Array.isArray(binding.commands),
+            )
+          ) {
+            throw new Error('Cached keybindings have an invalid format.');
+          }
+
+          bindings = parsed;
+          renderCategories();
+          render();
+          return true;
+        } catch (error) {
+          console.warn('Failed to use cached GlazeWM keybindings:', error);
+          try {
+            localStorage.removeItem(bindingsCacheKey);
+          } catch (removeError) {
+            console.error('Failed to clear cached GlazeWM keybindings:', removeError);
+          }
+          return false;
+        }
+      }
+
+      async function loadBindings() {
+        const hasCachedBindings = loadCachedBindings();
+        try {
+          const result = await zebar.shellExec('powershell.exe', [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            'Get-Content -Raw -LiteralPath "$env:USERPROFILE\\.glzr\\glazewm\\config.yaml"',
+          ]);
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr || `PowerShell exited with code ${result.code}`,
+            );
+          }
+
+          renderBindings(result.stdout);
+          status.textContent = '';
+          try {
+            localStorage.setItem(bindingsCacheKey, JSON.stringify(bindings));
+          } catch (error) {
+            console.error('Failed to cache GlazeWM keybindings:', error);
+            status.textContent =
+              'Сочетания загружены, но не удалось сохранить их локально.';
+          }
+        } catch (error) {
+          console.error('Failed to load GlazeWM keybindings:', error);
+          if (!hasCachedBindings) {
+            bindingCount.textContent = 'Не удалось загрузить сочетания';
+            status.textContent =
+              'Проверьте конфигурацию GlazeWM и разрешение Zebar на чтение файла.';
+          } else {
+            status.textContent =
+              'Не удалось обновить сочетания; показана сохранённая версия.';
+          }
+        }
+      }
+
+      async function focusWidget() {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          await widgetWindow.setAlwaysOnTop(true);
+          await widgetWindow.setFocus();
+          window.focus();
+          searchInput.value = '';
+          searchInput.focus({ preventScroll: true });
+        } catch (error) {
+          console.error('Failed to focus the Keybindings widget:', error);
+          status.textContent = 'Не удалось вывести справочник на передний план.';
+        }
+      }
+
+      async function closeMenu() {
+        if (isClosing) return;
+        isClosing = true;
+        try {
+          await zebar.currentWidget().window.tauri.close();
+        } catch (error) {
+          isClosing = false;
+          console.error('Failed to close the keybindings menu:', error);
+          status.textContent = `Не удалось закрыть справочник: ${String(error)}`;
+        }
+      }
+
+      searchInput.addEventListener('input', render);
+      keybindingsCloseButton.addEventListener('click', closeMenu);
+      window.addEventListener('keydown', event => {
+        if (event.code === 'KeyK' && event.metaKey) {
+          event.preventDefault();
+          return;
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeMenu();
+        }
+      });
+
+      focusWidget();
+      loadBindings();
+    </script>
+  </body>
+</html>
