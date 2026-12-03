@@ -35,6 +35,10 @@
           {
             "program": "powershell.exe",
             "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\gpu-metrics\\.ps1'\\) -Mode (adapters|usage)$"
+          },
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth-status\\.ps1'\\)$"
           }
         ]
       },
@@ -143,6 +147,44 @@
           "offsetY": "44px",
           "width": "320px",
           "height": "76px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Volume OSD",
+      "htmlPath": "./volume-osd.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "Volume OSD",
+          "anchor": "top_right",
+          "offsetX": "-8px",
+          "offsetY": "44px",
+          "width": "220px",
+          "height": "64px",
           "monitorSelection": {
             "type": "primary"
           },
