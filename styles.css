@@ -554,7 +554,6 @@ button.tray-item:disabled {
 
 .volume-osd-page {
   padding: 8px;
-  pointer-events: none;
   user-select: none;
 }
 
@@ -564,7 +563,7 @@ button.tray-item:disabled {
   height: 100%;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   padding: 5px 10px;
   visibility: hidden;
   background: var(--bg);
@@ -581,8 +580,33 @@ button.tray-item:disabled {
 
 .volume-osd-header {
   display: flex;
+  min-height: 20px;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+}
+
+.volume-osd-mute {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--aqua);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.volume-osd-mute:hover {
+  background: var(--bg-hover);
+}
+
+.volume-osd-mute:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 1px;
 }
 
 .volume-osd-icon {
@@ -595,6 +619,7 @@ button.tray-item:disabled {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
+  pointer-events: none;
 }
 
 .volume-osd-label {
@@ -613,20 +638,33 @@ button.tray-item:disabled {
 }
 
 .volume-osd-track {
+  position: relative;
   width: 100%;
-  height: 6px;
+  height: 10px;
   overflow: hidden;
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.volume-osd-track:hover {
+  border-color: var(--muted);
+}
+
+.volume-osd-track:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
 }
 
 .volume-osd-fill {
   width: 0;
   height: 100%;
   background: var(--aqua);
-  border-radius: 2px;
-  transition: width 80ms linear;
+  border-radius: 4px;
+  pointer-events: none;
+  transition: width 60ms linear;
 }
 
 .volume-osd-slash {

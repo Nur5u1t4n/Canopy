@@ -9,21 +9,37 @@
     <main
       id="volume-osd"
       class="volume-osd"
-      role="status"
-      aria-live="polite"
+      role="group"
       aria-label="Громкость"
     >
       <div class="volume-osd-header">
-        <svg class="volume-osd-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 9v6h4l5 4V5L8 9H4z" />
-          <path d="M16 9a4 4 0 0 1 0 6" />
-          <path d="M18.5 6.5a8 8 0 0 1 0 11" />
-          <path class="volume-osd-slash" d="M4 20 20 4" />
-        </svg>
+        <button
+          id="volume-osd-mute"
+          class="volume-osd-mute"
+          type="button"
+          aria-label="Выключить звук"
+          aria-pressed="false"
+        >
+          <svg class="volume-osd-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" />
+            <path d="M16 9a4 4 0 0 1 0 6" />
+            <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+            <path class="volume-osd-slash" d="M4 20 20 4" />
+          </svg>
+        </button>
         <span class="volume-osd-label">Громкость</span>
         <span id="volume-osd-value" class="volume-osd-value">--%</span>
       </div>
-      <div class="volume-osd-track">
+      <div
+        id="volume-osd-track"
+        class="volume-osd-track"
+        role="slider"
+        aria-label="Громкость"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        tabindex="0"
+      >
         <div id="volume-osd-fill" class="volume-osd-fill"></div>
       </div>
     </main>
@@ -33,10 +49,24 @@
 
       const channel = new BroadcastChannel('canopy-volume-osd');
       const osd = document.querySelector('#volume-osd');
+      const muteButton = document.querySelector('#volume-osd-mute');
+      const track = document.querySelector('#volume-osd-track');
       const fill = document.querySelector('#volume-osd-fill');
       const value = document.querySelector('#volume-osd-value');
       const widgetWindow = zebar.currentWidget().window.tauri;
+      const volumeStep = 5;
+      const volumeSendIntervalMs = 50;
+      const volumeHideDelayMs = 250;
+      let currentVolume = 0;
+      let currentMuted = false;
       let isVisible = true;
+      let isHovered = false;
+      let isDragging = false;
+      let hidePending = false;
+      let hideTimeoutId = null;
+      let volumeSendTimeoutId = null;
+      let pendingVolume = null;
+      let lastVolumeSentAt = 0;
       let visibilityQueue = Promise.resolve();
 
       function clampVolume(volume) {
@@ -45,16 +75,57 @@
         return Math.max(0, Math.min(100, Math.round(numeric)));
       }
 
-      function render(data) {
-        const volume = clampVolume(data.volume);
-        const muted = data.muted === true;
-        value.textContent = muted ? `Выкл · ${volume}%` : `${volume}%`;
-        fill.style.width = `${volume}%`;
-        osd.classList.toggle('volume-osd-muted', muted);
+      function render(volume, muted) {
+        currentVolume = clampVolume(volume);
+        currentMuted = muted === true;
+        const valueText = currentMuted
+          ? `Выкл · ${currentVolume}%`
+          : `${currentVolume}%`;
+        value.textContent = valueText;
+        fill.style.width = `${currentVolume}%`;
+        osd.classList.toggle('volume-osd-muted', currentMuted);
         osd.setAttribute(
           'aria-label',
-          muted ? `Громкость выключена, ${volume}%` : `Громкость ${volume}%`,
+          currentMuted
+            ? `Громкость выключена, ${currentVolume}%`
+            : `Громкость ${currentVolume}%`,
         );
+        track.setAttribute('aria-valuenow', String(currentVolume));
+        track.setAttribute(
+          'aria-valuetext',
+          currentMuted
+            ? `Выключено, ${currentVolume}%`
+            : `${currentVolume}%`,
+        );
+        muteButton.setAttribute('aria-pressed', String(currentMuted));
+        const muteLabel = currentMuted ? 'Включить звук' : 'Выключить звук';
+        muteButton.setAttribute('aria-label', muteLabel);
+        muteButton.title = muteLabel;
+      }
+
+      function clearHideTimeout() {
+        if (hideTimeoutId !== null) {
+          clearTimeout(hideTimeoutId);
+          hideTimeoutId = null;
+        }
+      }
+
+      function scheduleHide(delay = volumeHideDelayMs) {
+        clearHideTimeout();
+        hideTimeoutId = setTimeout(() => {
+          hideTimeoutId = null;
+          hidePending = false;
+          enqueueVisibility(false);
+        }, delay);
+      }
+
+      function requestHide() {
+        if (isHovered || isDragging) {
+          hidePending = true;
+          return;
+        }
+
+        enqueueVisibility(false);
       }
 
       function enqueueVisibility(visible) {
@@ -72,6 +143,9 @@
                 await widgetWindow.show();
               } else {
                 osd.classList.remove('volume-osd-visible');
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
                 await widgetWindow.hide();
               }
               isVisible = visible;
@@ -83,6 +157,147 @@
         return visibilityQueue;
       }
 
+      function flushVolume() {
+        if (volumeSendTimeoutId !== null) {
+          clearTimeout(volumeSendTimeoutId);
+          volumeSendTimeoutId = null;
+        }
+        if (pendingVolume === null) return;
+
+        const volume = pendingVolume;
+        pendingVolume = null;
+        lastVolumeSentAt = performance.now();
+        channel.postMessage({ type: 'set-volume', volume });
+      }
+
+      function queueVolume(volume) {
+        const nextVolume = clampVolume(volume);
+        const nextMuted = currentMuted && nextVolume === 0;
+        if (nextVolume === currentVolume && nextMuted === currentMuted) return;
+
+        render(nextVolume, nextMuted);
+        hidePending = false;
+        clearHideTimeout();
+        pendingVolume = nextVolume;
+
+        const elapsed = performance.now() - lastVolumeSentAt;
+        if (elapsed >= volumeSendIntervalMs) {
+          flushVolume();
+        } else if (volumeSendTimeoutId === null) {
+          volumeSendTimeoutId = setTimeout(
+            flushVolume,
+            volumeSendIntervalMs - elapsed,
+          );
+        }
+      }
+
+      function volumeFromPointer(event) {
+        const rect = track.getBoundingClientRect();
+        if (rect.width <= 0) return currentVolume;
+        return clampVolume(
+          ((event.clientX - rect.left) / rect.width) * 100,
+        );
+      }
+
+      track.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+
+        isDragging = true;
+        hidePending = false;
+        clearHideTimeout();
+        track.setPointerCapture(event.pointerId);
+        track.focus({ preventScroll: true });
+        queueVolume(volumeFromPointer(event));
+        flushVolume();
+        event.preventDefault();
+      });
+
+      track.addEventListener('pointermove', event => {
+        if (!isDragging) return;
+        queueVolume(volumeFromPointer(event));
+      });
+
+      track.addEventListener('pointerup', event => {
+        if (!isDragging) return;
+
+        isDragging = false;
+        queueVolume(volumeFromPointer(event));
+        flushVolume();
+        if (track.hasPointerCapture(event.pointerId)) {
+          track.releasePointerCapture(event.pointerId);
+        }
+        isHovered = osd.matches(':hover');
+        if (!isHovered && hidePending) scheduleHide();
+      });
+
+      track.addEventListener('pointercancel', event => {
+        if (!isDragging) return;
+
+        isDragging = false;
+        flushVolume();
+        if (track.hasPointerCapture(event.pointerId)) {
+          track.releasePointerCapture(event.pointerId);
+        }
+        isHovered = osd.matches(':hover');
+        if (!isHovered && hidePending) scheduleHide();
+      });
+
+      track.addEventListener('keydown', event => {
+        let nextVolume = null;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+          nextVolume = currentVolume + volumeStep;
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+          nextVolume = currentVolume - volumeStep;
+        } else if (event.key === 'Home') {
+          nextVolume = 0;
+        } else if (event.key === 'End') {
+          nextVolume = 100;
+        }
+        if (nextVolume === null) return;
+
+        event.preventDefault();
+        queueVolume(nextVolume);
+      });
+
+      osd.addEventListener('pointerenter', () => {
+        isHovered = true;
+        hidePending = false;
+        clearHideTimeout();
+      });
+
+      osd.addEventListener('pointerleave', () => {
+        isHovered = false;
+        if (!isDragging && hidePending) scheduleHide();
+      });
+
+      osd.addEventListener(
+        'wheel',
+        event => {
+          if (event.cancelable) event.preventDefault();
+          const direction = Math.sign(event.deltaY);
+          if (direction === 0) return;
+
+          queueVolume(currentVolume - direction * volumeStep);
+        },
+        { passive: false },
+      );
+
+      osd.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+
+        event.preventDefault();
+        hidePending = false;
+        clearHideTimeout();
+        enqueueVisibility(false);
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+      });
+
+      muteButton.addEventListener('click', () => {
+        channel.postMessage({ type: 'toggle-mute' });
+      });
+
       channel.addEventListener('message', event => {
         const data = event.data;
         if (data?.type === 'query') {
@@ -92,7 +307,9 @@
             success: true,
           });
         } else if (data?.type === 'show' || data?.type === 'update') {
-          render(data);
+          hidePending = false;
+          clearHideTimeout();
+          render(data.volume, data.muted);
           const visibility = enqueueVisibility(true);
           if (data.type === 'show' && typeof data.requestId === 'string') {
             visibility.then(() => {
@@ -104,10 +321,11 @@
             });
           }
         } else if (data?.type === 'hide') {
-          enqueueVisibility(false);
+          requestHide();
         }
       });
 
+      render(0, false);
       enqueueVisibility(false);
     </script>
   </body>
