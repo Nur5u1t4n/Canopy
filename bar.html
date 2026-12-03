@@ -282,13 +282,12 @@
       const calendarToggle = document.querySelector('#calendar-toggle');
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
       const trayWifi = document.querySelector('#tray-wifi');
-      const trayBluetooth = document.querySelector('#tray-bluetooth');
       const traySound = document.querySelector('#tray-sound');
       const trayMicrophone = document.querySelector('#tray-microphone');
       const trayBattery = document.querySelector('#tray-battery');
       const trayBatteryLevel = trayBattery.querySelector('.tray-battery-level');
       const trayBatteryValue = trayBattery.querySelector('.tray-value');
-      const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
+const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const calendarChannel = new BroadcastChannel('canopy-calendar');
       const gpuTooltipChannel = new BroadcastChannel('canopy-gpu-tooltip');
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
@@ -303,12 +302,6 @@
       const volumeOsdAckTimeoutMs = 400;
       const volumeOsdQueryTimeoutMs = 150;
       const volumeOsdHideDelayMs = 1800;
-      const bluetoothRefreshIntervalMs = 30000;
-      const bluetoothStatusCommand =
-        "& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth-status.ps1')";
-      let bluetoothStatus = null;
-      let isBluetoothPollInProgress = false;
-      let lastBluetoothPollError = null;
       const soundVolumeStep = 5;
       let isSoundToggleInProgress = false;
       let isSoundVolumeApplyInProgress = false;
@@ -656,26 +649,6 @@
           }
         }
 
-        if (!bluetoothStatus) {
-          setTrayItem(
-            trayBluetooth,
-            'unknown',
-            'Bluetooth: состояние неизвестно',
-          );
-        } else if (!bluetoothStatus.available) {
-          setTrayItem(
-            trayBluetooth,
-            'error',
-            'Bluetooth: состояние недоступно',
-          );
-        } else if (!bluetoothStatus.present) {
-          setTrayItem(trayBluetooth, 'off', 'Bluetooth: адаптер не найден');
-        } else if (bluetoothStatus.enabled) {
-          setTrayItem(trayBluetooth, 'on', 'Bluetooth: включён');
-        } else {
-          setTrayItem(trayBluetooth, 'off', 'Bluetooth: выключен');
-        }
-
         const playback = output.audio?.defaultPlaybackDevice;
         traySound.setAttribute('aria-pressed', 'false');
         if (providers.errorMap.audio) {
@@ -1000,43 +973,6 @@
         applySoundVolume();
       }
 
-      async function updateBluetoothStatus() {
-        if (isBluetoothPollInProgress) return;
-        isBluetoothPollInProgress = true;
-
-        try {
-          const result = await zebar.shellExec('powershell.exe', [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            bluetoothStatusCommand,
-          ]);
-          if (result.code !== 0) {
-            throw new Error(
-              result.stderr || `Bluetooth status exited with code ${result.code}`,
-            );
-          }
-
-          const parsed = JSON.parse(result.stdout);
-          bluetoothStatus = {
-            available: parsed.available === true,
-            present: parsed.present === true,
-            enabled: parsed.enabled === true,
-          };
-          lastBluetoothPollError = null;
-        } catch (error) {
-          const message = String(error);
-          if (lastBluetoothPollError !== message) {
-            console.error('Failed to read Bluetooth status:', error);
-            lastBluetoothPollError = message;
-          }
-          bluetoothStatus = null;
-        } finally {
-          isBluetoothPollInProgress = false;
-          renderTray(providers.outputMap);
-        }
-      }
-
       function render() {
         const output = providers.outputMap;
         renderTray(output);
@@ -1298,7 +1234,7 @@
           'меню питания',
         ),
       );
-      traySound.addEventListener('click', toggleSoundMute);
+traySound.addEventListener('click', toggleSoundMute);
       traySound.addEventListener('pointerenter', warmVolumeOsd);
       traySound.addEventListener('wheel', handleSoundWheel, { passive: false });
       volumeOsdChannel.addEventListener('message', event => {
@@ -1314,9 +1250,7 @@
       providers.onError(() => renderTray(providers.outputMap));
       render();
       updateGpuUsage();
-      updateBluetoothStatus();
       setInterval(updateGpuUsage, gpuRefreshIntervalMs);
-      setInterval(updateBluetoothStatus, bluetoothRefreshIntervalMs);
     </script>
   </body>
 </html>
