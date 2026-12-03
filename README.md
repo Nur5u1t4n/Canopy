@@ -72,7 +72,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
 - [ ] The battery icon shows the current charge percentage beside it.
-- [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume, and the icon switches to a slashed speaker when muted.
+- [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar that hides shortly after. The icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
 - [ ] `Win+K` opens the Keybindings widget, which filters shortcuts and closes with Escape, its close button, or on blur.
 - [ ] Keybindings reflect changes to the GlazeWM configuration after reopening the widget.

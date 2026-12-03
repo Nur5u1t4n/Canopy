@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="volume-osd-page">
+    <main
+      id="volume-osd"
+      class="volume-osd"
+      role="status"
+      aria-live="polite"
+      aria-label="Громкость"
+    >
+      <div class="volume-osd-header">
+        <svg class="volume-osd-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" />
+          <path d="M16 9a4 4 0 0 1 0 6" />
+          <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+          <path class="volume-osd-slash" d="M4 20 20 4" />
+        </svg>
+        <span class="volume-osd-label">Громкость</span>
+        <span id="volume-osd-value" class="volume-osd-value">--%</span>
+      </div>
+      <div class="volume-osd-track">
+        <div id="volume-osd-fill" class="volume-osd-fill"></div>
+      </div>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const channel = new BroadcastChannel('canopy-volume-osd');
+      const osd = document.querySelector('#volume-osd');
+      const fill = document.querySelector('#volume-osd-fill');
+      const value = document.querySelector('#volume-osd-value');
+      const widgetWindow = zebar.currentWidget().window.tauri;
+      let isVisible = true;
+      let visibilityQueue = Promise.resolve();
+
+      function clampVolume(volume) {
+        const numeric = Number(volume);
+        if (!Number.isFinite(numeric)) return 0;
+        return Math.max(0, Math.min(100, Math.round(numeric)));
+      }
+
+      function render(data) {
+        const volume = clampVolume(data.volume);
+        const muted = data.muted === true;
+        value.textContent = muted ? `Выкл · ${volume}%` : `${volume}%`;
+        fill.style.width = `${volume}%`;
+        osd.classList.toggle('volume-osd-muted', muted);
+        osd.setAttribute(
+          'aria-label',
+          muted ? `Громкость выключена, ${volume}%` : `Громкость ${volume}%`,
+        );
+      }
+
+      function enqueueVisibility(visible) {
+        visibilityQueue = visibilityQueue
+          .catch(() => {})
+          .then(async () => {
+            if (visible === isVisible) {
+              if (visible) osd.classList.add('volume-osd-visible');
+              return;
+            }
+
+            try {
+              if (visible) {
+                osd.classList.add('volume-osd-visible');
+                await widgetWindow.show();
+              } else {
+                osd.classList.remove('volume-osd-visible');
+                await widgetWindow.hide();
+              }
+              isVisible = visible;
+            } catch (error) {
+              console.error('Failed to change volume OSD visibility:', error);
+            }
+          });
+
+        return visibilityQueue;
+      }
+
+      channel.addEventListener('message', event => {
+        const data = event.data;
+        if (data?.type === 'query') {
+          channel.postMessage({
+            type: 'query-ack',
+            requestId: data.requestId,
+            success: true,
+          });
+        } else if (data?.type === 'show' || data?.type === 'update') {
+          render(data);
+          const visibility = enqueueVisibility(true);
+          if (data.type === 'show' && typeof data.requestId === 'string') {
+            visibility.then(() => {
+              channel.postMessage({
+                type: 'show-ack',
+                requestId: data.requestId,
+                success: isVisible === true,
+              });
+            });
+          }
+        } else if (data?.type === 'hide') {
+          enqueueVisibility(false);
+        }
+      });
+
+      enqueueVisibility(false);
+    </script>
+  </body>
+</html>

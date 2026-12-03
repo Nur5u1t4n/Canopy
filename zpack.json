@@ -159,6 +159,44 @@
       ]
     },
     {
+      "name": "Volume OSD",
+      "htmlPath": "./volume-osd.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "Volume OSD",
+          "anchor": "top_right",
+          "offsetX": "-8px",
+          "offsetY": "44px",
+          "width": "220px",
+          "height": "56px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
       "name": "Calendar",
       "htmlPath": "./calendar.html",
       "zOrder": "top_most",

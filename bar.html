@@ -292,6 +292,7 @@
       const calendarChannel = new BroadcastChannel('canopy-calendar');
       const gpuTooltipChannel = new BroadcastChannel('canopy-gpu-tooltip');
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
+      const volumeOsdChannel = new BroadcastChannel('canopy-volume-osd');
       let menuRequestId = 0;
       const handlingMenuToggles = new WeakSet();
       const powerMenuAckTimeoutMs = 100;
@@ -299,6 +300,9 @@
       const gpuRefreshIntervalMs = 3000;
       const gpuTooltipAckTimeoutMs = 150;
       const gpuTooltipHideDelayMs = 300;
+      const volumeOsdAckTimeoutMs = 400;
+      const volumeOsdQueryTimeoutMs = 150;
+      const volumeOsdHideDelayMs = 1300;
       const bluetoothRefreshIntervalMs = 30000;
       const bluetoothStatusCommand =
         "& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bluetooth-status.ps1')";
@@ -309,8 +313,16 @@
       let isSoundToggleInProgress = false;
       let isSoundVolumeApplyInProgress = false;
       let soundVolumeTarget = null;
+      let soundVolumeShouldUnmute = false;
       let soundActionError = false;
       let soundActionErrorTimeoutId = null;
+      let volumeOsdRequestId = 0;
+      let volumeOsdStartPromise = null;
+      let volumeOsdShowPromise = null;
+      let volumeOsdStarted = false;
+      let volumeOsdReady = false;
+      let volumeOsdHideTimeoutId = null;
+      let pendingVolumeOsdState = null;
       let gpuAdapters = null;
       let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
@@ -736,6 +748,132 @@
         }
       }
 
+      function clearVolumeOsdHideTimeout() {
+        if (volumeOsdHideTimeoutId !== null) {
+          clearTimeout(volumeOsdHideTimeoutId);
+          volumeOsdHideTimeoutId = null;
+        }
+      }
+
+      function scheduleVolumeOsdHide() {
+        clearVolumeOsdHideTimeout();
+        volumeOsdHideTimeoutId = setTimeout(() => {
+          volumeOsdHideTimeoutId = null;
+          volumeOsdChannel.postMessage({ type: 'hide' });
+        }, volumeOsdHideDelayMs);
+      }
+
+      function requestVolumeOsd(
+        type,
+        details = {},
+        timeoutMs = volumeOsdAckTimeoutMs,
+      ) {
+        const requestId = `${Date.now()}-${++volumeOsdRequestId}`;
+        const ackType = `${type}-ack`;
+
+        return new Promise(resolve => {
+          let timeoutId;
+          const finish = success => {
+            clearTimeout(timeoutId);
+            volumeOsdChannel.removeEventListener('message', onMessage);
+            resolve(success);
+          };
+          const onMessage = event => {
+            if (
+              event.data?.type === ackType &&
+              event.data.requestId === requestId
+            ) {
+              finish(event.data.success === true);
+            }
+          };
+
+          volumeOsdChannel.addEventListener('message', onMessage);
+          timeoutId = setTimeout(() => finish(null), timeoutMs);
+          volumeOsdChannel.postMessage({ type, requestId, ...details });
+        });
+      }
+
+      async function startVolumeOsd() {
+        if (volumeOsdStarted) return true;
+
+        if (volumeOsdStartPromise === null) {
+          volumeOsdStartPromise = zebar
+            .startWidgetPreset('Volume OSD', 'Volume OSD')
+            .then(() => {
+              volumeOsdStarted = true;
+            })
+            .catch(error => {
+              console.error('Failed to start volume OSD:', error);
+            })
+            .finally(() => {
+              volumeOsdStartPromise = null;
+            });
+        }
+
+        await volumeOsdStartPromise;
+        return volumeOsdStarted;
+      }
+
+      async function ensureVolumeOsd(details) {
+        let shown = await requestVolumeOsd('show', details);
+        if (shown === null) {
+          await startVolumeOsd();
+          if (volumeOsdStarted) {
+            shown = await requestVolumeOsd('show', details);
+          }
+        }
+
+        volumeOsdReady = shown === true;
+        return volumeOsdReady;
+      }
+
+      function updateVolumeOsd(details) {
+        pendingVolumeOsdState = details;
+
+        if (volumeOsdReady) {
+          pendingVolumeOsdState = null;
+          volumeOsdChannel.postMessage({ type: 'update', ...details });
+          scheduleVolumeOsdHide();
+          return;
+        }
+
+        if (volumeOsdShowPromise === null) {
+          volumeOsdShowPromise = ensureVolumeOsd(details)
+            .catch(error => {
+              console.error('Failed to show volume OSD:', error);
+            })
+            .finally(() => {
+              volumeOsdShowPromise = null;
+              if (volumeOsdReady && pendingVolumeOsdState !== null) {
+                const latest = pendingVolumeOsdState;
+                pendingVolumeOsdState = null;
+                volumeOsdChannel.postMessage({ type: 'update', ...latest });
+              }
+              if (volumeOsdReady) {
+                scheduleVolumeOsdHide();
+              }
+            });
+        }
+      }
+
+      async function warmVolumeOsd() {
+        if (volumeOsdReady || volumeOsdShowPromise !== null) return;
+        if (volumeOsdStartPromise !== null) return;
+
+        const exists = await requestVolumeOsd(
+          'query',
+          {},
+          volumeOsdQueryTimeoutMs,
+        );
+        if (exists) {
+          volumeOsdStarted = true;
+          volumeOsdReady = true;
+          return;
+        }
+
+        await startVolumeOsd();
+      }
+
       function clearSoundActionError() {
         soundActionError = false;
         if (soundActionErrorTimeoutId !== null) {
@@ -765,9 +903,15 @@
 
         isSoundToggleInProgress = true;
         traySound.disabled = true;
+        soundVolumeShouldUnmute = false;
+        const nextMuted = !playback.isMuted;
 
         try {
-          await audio.setMute(!playback.isMuted);
+          await audio.setMute(nextMuted);
+          updateVolumeOsd({
+            volume: Math.round(playback.volume),
+            muted: nextMuted,
+          });
           clearSoundActionError();
         } catch (error) {
           showSoundActionError('Failed to toggle sound mute:', error);
@@ -785,7 +929,6 @@
         if (!playback || typeof audio?.setVolume !== 'function') return;
 
         isSoundVolumeApplyInProgress = true;
-        let isMuted = playback.isMuted;
 
         try {
           while (soundVolumeTarget !== null) {
@@ -794,14 +937,15 @@
             if (soundVolumeTarget === target) {
               soundVolumeTarget = null;
             }
-            if (target > 0 && isMuted) {
+            if (target > 0 && soundVolumeShouldUnmute) {
               await audio.setMute(false);
-              isMuted = false;
+              soundVolumeShouldUnmute = false;
             }
           }
           clearSoundActionError();
         } catch (error) {
           soundVolumeTarget = null;
+          soundVolumeShouldUnmute = false;
           showSoundActionError('Failed to change sound volume:', error);
         } finally {
           isSoundVolumeApplyInProgress = false;
@@ -818,14 +962,20 @@
         const direction = Math.sign(event.deltaY);
         if (direction === 0) return;
 
+        if (direction < 0 && playback.isMuted) {
+          soundVolumeShouldUnmute = true;
+        }
         const baseVolume = soundVolumeTarget ?? Math.round(playback.volume);
         const nextVolume = Math.max(
           0,
           Math.min(100, baseVolume - direction * soundVolumeStep),
         );
-        if (nextVolume === baseVolume) return;
+        const nextMuted =
+          playback.isMuted && !(soundVolumeShouldUnmute && nextVolume > 0);
+        if (nextVolume === baseVolume && !soundVolumeShouldUnmute) return;
 
         soundVolumeTarget = nextVolume;
+        updateVolumeOsd({ volume: nextVolume, muted: nextMuted });
         applySoundVolume();
       }
 
@@ -1128,6 +1278,7 @@
         ),
       );
       traySound.addEventListener('click', toggleSoundMute);
+      traySound.addEventListener('pointerenter', warmVolumeOsd);
       traySound.addEventListener('wheel', handleSoundWheel, { passive: false });
 
       providers.onOutput(render);
