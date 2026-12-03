@@ -411,6 +411,26 @@ button:focus-visible {
   display: none;
 }
 
+button.tray-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+button.tray-item:hover {
+  filter: brightness(1.25);
+}
+
+button.tray-item:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 1px;
+}
+
+button.tray-item:disabled {
+  cursor: default;
+}
+
 .tray-battery-item {
   display: flex;
   width: auto;
@@ -424,6 +444,36 @@ button:focus-visible {
   text-align: right;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
+}
+
+.tray-sound-item {
+  display: flex;
+  width: auto;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+
+.tray-volume {
+  width: 22px;
+  height: 4px;
+  overflow: hidden;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.tray-volume[hidden] {
+  display: none;
+}
+
+.tray-volume-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: currentColor;
+  border-radius: 1px;
+  transition: width 120ms ease;
 }
 
 .tray-item svg {

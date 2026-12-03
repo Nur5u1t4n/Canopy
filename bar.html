@@ -161,12 +161,13 @@
               <path class="tray-slash" d="M4 20 20 4" />
             </svg>
           </span>
-          <span
+          <button
             id="tray-sound"
-            class="tray-item"
-            role="img"
+            class="tray-item tray-sound-item"
+            type="button"
             data-state="unknown"
             aria-label="Звук: состояние неизвестно"
+            aria-pressed="false"
             title="Звук: состояние неизвестно"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -175,7 +176,10 @@
               <path d="M18.5 6.5a8 8 0 0 1 0 11" />
               <path class="tray-slash" d="M4 20 20 4" />
             </svg>
-          </span>
+            <span class="tray-volume" aria-hidden="true" hidden>
+              <span class="tray-volume-fill"></span>
+            </span>
+          </button>
           <span
             id="tray-microphone"
             class="tray-item"
@@ -283,6 +287,8 @@
       const trayWifi = document.querySelector('#tray-wifi');
       const trayBluetooth = document.querySelector('#tray-bluetooth');
       const traySound = document.querySelector('#tray-sound');
+      const traySoundVolume = traySound.querySelector('.tray-volume');
+      const traySoundVolumeFill = traySound.querySelector('.tray-volume-fill');
       const trayMicrophone = document.querySelector('#tray-microphone');
       const trayBattery = document.querySelector('#tray-battery');
       const trayBatteryLevel = trayBattery.querySelector('.tray-battery-level');
@@ -304,6 +310,9 @@
       let bluetoothStatus = null;
       let isBluetoothPollInProgress = false;
       let lastBluetoothPollError = null;
+      let isSoundToggleInProgress = false;
+      let soundToggleError = false;
+      let soundToggleErrorTimeoutId = null;
       let gpuAdapters = null;
       let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
@@ -658,16 +667,29 @@
         }
 
         const playback = output.audio?.defaultPlaybackDevice;
+        traySoundVolume.hidden = !playback || Boolean(providers.errorMap.audio);
+        traySound.setAttribute('aria-pressed', 'false');
         if (providers.errorMap.audio) {
           setTrayItem(traySound, 'error', 'Звук: данные недоступны');
+        } else if (soundToggleError) {
+          setTrayItem(traySound, 'error', 'Звук: не удалось переключить');
         } else if (!output.audio) {
           setTrayItem(traySound, 'unknown', 'Звук: состояние неизвестно');
         } else if (!playback) {
           setTrayItem(traySound, 'off', 'Звук: устройство не найдено');
-        } else if (playback.isMuted) {
-          setTrayItem(traySound, 'muted', 'Звук выключен');
         } else {
-          setTrayItem(traySound, 'on', `Звук: ${playback.volume}%`);
+          const volume = Math.max(0, Math.min(100, Math.round(playback.volume)));
+          traySoundVolumeFill.style.width = playback.isMuted ? '0%' : `${volume}%`;
+          traySound.setAttribute('aria-pressed', String(playback.isMuted));
+          if (playback.isMuted) {
+            setTrayItem(
+              traySound,
+              'muted',
+              `Звук выключен, громкость ${volume}%`,
+            );
+          } else {
+            setTrayItem(traySound, 'on', `Звук: ${volume}%`);
+          }
         }
 
         const recording = output.audio?.defaultRecordingDevice;
@@ -715,6 +737,44 @@
           setTrayItem(trayBattery, 'low', `Батарея: ${charge}%`);
         } else {
           setTrayItem(trayBattery, 'on', `Батарея: ${charge}%`);
+        }
+      }
+
+      function clearSoundToggleError() {
+        soundToggleError = false;
+        if (soundToggleErrorTimeoutId !== null) {
+          clearTimeout(soundToggleErrorTimeoutId);
+          soundToggleErrorTimeoutId = null;
+        }
+      }
+
+      async function toggleSoundMute() {
+        if (isSoundToggleInProgress) return;
+        const audio = providers.raw.audio.output;
+        const playback = audio?.defaultPlaybackDevice;
+        if (!playback || typeof audio?.setMute !== 'function') return;
+
+        isSoundToggleInProgress = true;
+        traySound.disabled = true;
+
+        try {
+          await audio.setMute(!playback.isMuted);
+          clearSoundToggleError();
+        } catch (error) {
+          console.error('Failed to toggle sound mute:', error);
+          soundToggleError = true;
+          if (soundToggleErrorTimeoutId !== null) {
+            clearTimeout(soundToggleErrorTimeoutId);
+          }
+          soundToggleErrorTimeoutId = setTimeout(() => {
+            soundToggleErrorTimeoutId = null;
+            soundToggleError = false;
+            renderTray(providers.outputMap);
+          }, 2000);
+        } finally {
+          isSoundToggleInProgress = false;
+          traySound.disabled = false;
+          renderTray(providers.outputMap);
         }
       }
 
@@ -1016,6 +1076,7 @@
           'меню питания',
         ),
       );
+      traySound.addEventListener('click', toggleSoundMute);
 
       providers.onOutput(render);
       providers.onError(() => renderTray(providers.outputMap));
