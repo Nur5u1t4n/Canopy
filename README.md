@@ -10,6 +10,8 @@ track position, and playback progress, provide previous, play/pause, and next
 actions for Windows media sessions, and show artwork when the Zebar media
 provider exposes it. The home menu on the left opens common user folders.
 Its home-folder shortcut is labelled with the current Windows login name.
+The Bluetooth tray icon on the right turns the radio on and off and opens a
+menu that lists the paired devices.
 The Keybindings widget opens from `Win+K`, reads the active GlazeWM
 configuration, and provides searchable categories with styled keycaps.
 The bar reserves the top edge so maximized windows do not cover it.
@@ -55,6 +57,81 @@ that file.
 After adding or changing widgets or shell permissions in `zpack.json`, fully
 exit and reopen Zebar so it reloads the pack configuration.
 
+## Bluetooth
+
+The bar shows a Bluetooth tray icon (`bar.html`): it turns green when the radio
+is on and muted when it is off, and its tooltip reads "Bluetooth: включён",
+"Bluetooth: выключен", or "Bluetooth: адаптер не найден" when no radio exists.
+Clicking the icon opens the **Bluetooth Menu** popup (`bluetooth-menu.html`),
+which shows the current state, a toggle, the list of paired devices, and a
+button that opens the Windows Bluetooth settings page. Clicking a paired but
+disconnected device also opens the Windows settings page.
+
+### How the toggle works
+
+The toggle drives the real Windows Bluetooth radio through the **WinRT Radio
+API** (`Windows.Devices.Radios.Radio`) — the same mechanism the Windows Settings
+toggle uses. `bluetooth.ps1` calls `Radio.SetStateAsync(On | Off)`; Windows
+returns `RadioAccessStatus.Allowed`, and `Radio.State` then reflects the new
+value.
+
+This replaced an earlier registry/PnP approach that did not work:
+
+- Writing `DisableRadio` under
+  `HKLM:\SYSTEM\CurrentControlSet\Enum\<InstanceId>\Device Parameters` is a
+  no-op, and restarting the `bthserv` service does not change the radio either.
+- `Get-PnpDevice -Class Bluetooth -Status OK` is not a valid on/off probe: the
+  adapter keeps `Status = OK` in Device Manager even while the radio reports
+  `State = Off`. `Radio.State` is the only reliable source of truth.
+
+No elevation is required. `SetStateAsync` returns `Allowed` and flips the radio
+from a normal, non-elevated process (verified with a restricted-token run), so
+Zebar does **not** need to run as administrator for this to work.
+
+### The script
+
+`bluetooth.ps1` is invoked as:
+
+```
+& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\bluetooth.ps1') -Mode <mode>
+```
+
+It supports three modes and prints compact JSON on stdout:
+
+| Mode | Output |
+| --- | --- |
+| `state` | `{"enabled":true,"present":true}` |
+| `toggle` | flips the radio, then prints the new `state` |
+| `devices` | a JSON array of paired devices, or `[]` |
+
+`present` is `false` when no Bluetooth radio exists. Each device entry is:
+
+```json
+{ "Id": "<device id>", "Name": "Device name", "Paired": true, "Connected": false }
+```
+
+`devices` returns `[]` when nothing is paired; an empty list is a normal state,
+not an error. Enumeration uses
+`BluetoothDevice.GetDeviceSelectorFromPairingState($true)` through WinRT, so it
+only returns devices that are actually paired, and it is only queried while the
+radio is on.
+
+The script must stay ASCII-only and be saved without a BOM: Windows PowerShell
+5.1 reads `.ps1` files using the system ANSI code page, so a non-ASCII string
+literal breaks parsing with an `UnexpectedToken` error.
+
+### Permissions
+
+The Bluetooth privileges in `zpack.json` are deliberately narrow:
+
+- **Canopy Bar** may run `bluetooth.ps1` in `state` and `toggle` modes.
+- **Bluetooth Menu** may also run it in `devices` mode, and may run
+  `Start-Process 'ms-settings:bluetooth'` to open the Windows settings page.
+
+The bar and the menu coordinate over the `canopy-bluetooth`
+`BroadcastChannel` using the shared `toggle`/`toggle-ack`/`toggle-result`
+protocol, and the menu closes on Escape or when it loses focus.
+
 ## Manual smoke test
 
 Run these checks after changing Canopy or Zebar settings:
@@ -71,6 +148,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
 - [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
+- [ ] The Bluetooth tray icon turns the radio on and off, matching the Windows Settings toggle.
+- [ ] The Bluetooth menu shows the current state, lists paired devices, and its settings button opens Windows Bluetooth settings.
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
