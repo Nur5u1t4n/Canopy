@@ -12,11 +12,9 @@ provider exposes it. The home menu on the left opens common user folders.
 Its home-folder shortcut is labelled with the current Windows login name.
 The Bluetooth tray icon on the right turns the radio on and off and opens a
 menu that lists the paired devices.
-The Keybindings widget opens from `Win+K`, reads the active GlazeWM
-configuration, and provides searchable categories with styled keycaps.
 The bar reserves the top edge so maximized windows do not cover it.
-The menu closes when it loses focus, such as when you click the desktop or
-another application.
+The popup menus stay warm in the background and close when they lose focus,
+such as when you click the desktop or another application.
 
 ## Install
 
@@ -25,18 +23,9 @@ This folder is a Zebar widget pack. Keep it one level below
 GUI, select **My widgets**, then start **Canopy Bar** and optionally enable
 **Run on startup**.
 
-To toggle the Keybindings widget with `Win+K`, add this binding under
-`keybindings:` in GlazeWM's `config.yaml`:
-
-```yaml
-  - commands: ['shell-exec wscript.exe //B //NoLogo "%USERPROFILE%\.glzr\zebar\Canopy\toggle-keybindings.vbs"']
-    bindings: ['lwin+k']
-```
-
-Windows Script Host starts the hidden PowerShell toggle only when the shortcut
-is pressed; neither script stays running in the background. The widget caches
-parsed shortcuts locally for faster display, then refreshes them from GlazeWM's
-config.
+Canopy does not register any keyboard shortcuts. The home menu, calendar, power
+menu, and Bluetooth menu open from their buttons on the bar. The bar starts each
+popup once and keeps it warm, so opening it never rebuilds the window.
 
 The workspace buttons require GlazeWM to be running with its Zebar provider
 available. CPU, memory, and clock are provided by Zebar.
@@ -50,9 +39,7 @@ Administrators group, and account picture are read locally; the administrator
 label describes the account group, not whether Zebar is currently elevated.
 If no account picture is available, the menu shows the user's initials.
 This data is not sent to a service.
-The Keybindings widget has permission only to read
-`%USERPROFILE%\.glzr\glazewm\config.yaml`; it does not execute commands from
-that file.
+
 
 After adding or changing widgets or shell permissions in `zpack.json`, fully
 exit and reopen Zebar so it reloads the pack configuration.
@@ -178,8 +165,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
-- [ ] `Win+K` opens the Keybindings widget, which filters shortcuts and closes with Escape, its close button, or on blur.
-- [ ] Keybindings reflect changes to the GlazeWM configuration after reopening the widget.
+- [ ] No Canopy keyboard shortcuts are registered; the popups open only from their bar buttons.
+- [ ] The left side of the bar shows only the home-menu button; there is no keyboard-reference button.
 - [ ] Maximized windows leave the Canopy Bar visible at the top edge.
 - [ ] The account name and picture load, or initials appear as a fallback.
 - [ ] Lock works; hibernate, sign-out, restart, and shutdown show confirmation.

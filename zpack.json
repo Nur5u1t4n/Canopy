@@ -281,49 +281,6 @@
       ]
     },
     {
-      "name": "Keybindings",
-      "htmlPath": "./keybindings.html",
-      "zOrder": "top_most",
-      "shownInTaskbar": false,
-      "focused": true,
-      "resizable": false,
-      "transparent": true,
-      "includeFiles": [
-        "*.html",
-        "*.css"
-      ],
-      "caching": {
-        "defaultDuration": 604800,
-        "rules": []
-      },
-      "privileges": {
-        "shellCommands": [
-          {
-            "program": "powershell.exe",
-            "argsRegex": "^-NoProfile -NonInteractive -Command Get-Content -Raw -LiteralPath \"\\$env:USERPROFILE\\\\\\.glzr\\\\glazewm\\\\config\\.yaml\"$"
-          }
-        ]
-      },
-      "presets": [
-        {
-          "name": "Keybindings",
-          "anchor": "center",
-          "offsetX": "0px",
-          "offsetY": "0px",
-          "width": "760px",
-          "height": "680px",
-          "monitorSelection": {
-            "type": "primary"
-          },
-          "dockToEdge": {
-            "enabled": false,
-            "edge": null,
-            "windowMargin": "0px"
-          }
-        }
-      ]
-    },
-    {
       "name": "Bluetooth Menu",
       "htmlPath": "./bluetooth-menu.html",
       "zOrder": "top_most",
