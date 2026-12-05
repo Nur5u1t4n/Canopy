@@ -105,6 +105,13 @@
       </section>
 
       <section class="right" aria-label="Состояние системы">
+        <span
+          id="keyboard-layout"
+          class="layout-indicator"
+          aria-label="Раскладка клавиатуры: неизвестно"
+          title="Раскладка клавиатуры: неизвестно"
+          >--</span
+        >
         <div class="metric" role="group" aria-label="ЦП">
           <span class="metric-label cpu-label" title="ЦП">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -285,6 +292,7 @@
         audio: { type: 'audio' },
         battery: { type: 'battery', refreshInterval: 60000 },
         network: { type: 'network', refreshInterval: 5000 },
+        keyboard: { type: 'keyboard', refreshInterval: 100 },
         date: {
           type: 'date',
           formatting: 'EEE dd.MM.yy HH:mm:ss',
@@ -293,6 +301,7 @@
       });
 
       const workspaceList = document.querySelector('#workspaces');
+      const keyboardLayout = document.querySelector('#keyboard-layout');
       const cpuValue = document.querySelector('#cpu');
       const memoryValue = document.querySelector('#memory');
       const integratedGpuMetric = document.querySelector('#integrated-gpu');
@@ -1124,10 +1133,32 @@
         }
       });
 
+      function renderKeyboardLayout() {
+        const layout = providers.outputMap.keyboard?.layout;
+        if (providers.errorMap.keyboard || !layout) {
+          const label = providers.errorMap.keyboard
+            ? 'Раскладка клавиатуры: данные недоступны'
+            : 'Раскладка клавиатуры: неизвестно';
+          keyboardLayout.textContent = '--';
+          keyboardLayout.dataset.state = 'unknown';
+          keyboardLayout.title = label;
+          keyboardLayout.setAttribute('aria-label', label);
+          return;
+        }
+
+        const shortCode = layout.split('-')[0].toUpperCase();
+        const label = `Раскладка клавиатуры: ${layout}`;
+        keyboardLayout.textContent = shortCode;
+        keyboardLayout.dataset.state = 'on';
+        keyboardLayout.title = label;
+        keyboardLayout.setAttribute('aria-label', label);
+      }
+
       function render() {
         const output = providers.outputMap;
         renderTray(output);
         renderBluetoothTray();
+        renderKeyboardLayout();
 
         workspaceList.replaceChildren();
         for (const workspace of output.glazewm?.currentWorkspaces ?? []) {
