@@ -1,8 +1,9 @@
 # Canopy
 
 A minimal Zebar bar and power menu, styled with the dark Everforest palette.
-The bar shows GlazeWM workspaces, CPU, memory, integrated and discrete GPU
-usage, and the current Russian-localized date and time. Its power menu opens
+The bar shows GlazeWM workspaces, the active keyboard layout, CPU, memory,
+integrated and discrete GPU usage, and the current Russian-localized date and
+time. Its power menu opens
 from the right edge, shows the current Windows
 account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
 actions. Media controls show the active track, artist, album, subtitle, album
@@ -170,6 +171,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Media artwork is displayed when available from the Zebar media provider.
 - [ ] Previous, play/pause, and next work when supported by the media session.
 - [ ] Integrated and discrete GPU usage appear separately and match their adapter names.
+- [ ] The keyboard-layout badge shows the active layout (`EN`, `RU`, …) and updates when the Windows input language changes.
 - [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
 - [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
