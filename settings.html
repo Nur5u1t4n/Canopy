@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="settings-page">
+    <main class="settings" role="dialog" aria-label="Настройки Canopy">
+      <header class="settings-header">
+        <strong>Настройки</strong>
+        <span
+          id="settings-status"
+          class="settings-status"
+          role="status"
+          aria-live="polite"
+        ></span>
+      </header>
+
+      <section class="settings-section" aria-label="Метрики">
+        <div class="settings-section-title">Метрики</div>
+        <label class="settings-row" for="settings-gpu-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">GPU</span>
+            <span class="settings-row-hint"
+              >Встроенная и дискретная видеокарты</span
+            >
+          </span>
+          <input
+            id="settings-gpu-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+        <label class="settings-row" for="settings-gpu-interval">
+          <span class="settings-row-label">
+            <span class="settings-row-title">Интервал GPU</span>
+            <span class="settings-row-hint">Реже — меньше нагрузка</span>
+          </span>
+          <select id="settings-gpu-interval" class="settings-select"></select>
+        </label>
+        <label class="settings-row" for="settings-cpu-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">ЦП</span>
+          </span>
+          <input
+            id="settings-cpu-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+        <label class="settings-row" for="settings-memory-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">ОЗУ</span>
+          </span>
+          <input
+            id="settings-memory-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+      </section>
+
+      <section class="settings-section" aria-label="Элементы бара">
+        <div class="settings-section-title">Элементы бара</div>
+        <label class="settings-row" for="settings-keyboard-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">Раскладка клавиатуры</span>
+            <span class="settings-row-hint">Бейдж EN / RU</span>
+          </span>
+          <input
+            id="settings-keyboard-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+        <label class="settings-row" for="settings-media-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">Медиаплеер</span>
+            <span class="settings-row-hint">Трек и кнопки управления</span>
+          </span>
+          <input
+            id="settings-media-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+      </section>
+
+      <section class="settings-section" aria-label="Bluetooth">
+        <div class="settings-section-title">Bluetooth</div>
+        <label class="settings-row" for="settings-bluetooth-enabled">
+          <span class="settings-row-label">
+            <span class="settings-row-title">Индикатор Bluetooth</span>
+            <span class="settings-row-hint"
+              >Иконка и меню устройств</span
+            >
+          </span>
+          <input
+            id="settings-bluetooth-enabled"
+            class="settings-switch"
+            type="checkbox"
+            role="switch"
+          />
+        </label>
+        <label class="settings-row" for="settings-bluetooth-interval">
+          <span class="settings-row-label">
+            <span class="settings-row-title">Интервал Bluetooth</span>
+            <span class="settings-row-hint">Опрос состояния адаптера</span>
+          </span>
+          <select
+            id="settings-bluetooth-interval"
+            class="settings-select"
+          ></select>
+        </label>
+      </section>
+
+      <footer class="settings-footer">
+        <button id="settings-reset" class="settings-reset" type="button">
+          Сбросить
+        </button>
+        <span class="settings-footer-note">Применяется сразу</span>
+      </footer>
+    </main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+
+      const settingsChannel = new BroadcastChannel('canopy-settings');
+      const DEFAULT_SETTINGS = {
+        gpu: { enabled: true, refreshIntervalMs: 3000 },
+        bluetooth: { enabled: true, refreshIntervalMs: 5000 },
+        keyboard: { enabled: true },
+        cpu: { enabled: true },
+        memory: { enabled: true },
+        media: { enabled: true },
+      };
+
+      const gpuEnabled = document.querySelector('#settings-gpu-enabled');
+      const gpuInterval = document.querySelector('#settings-gpu-interval');
+      const cpuEnabled = document.querySelector('#settings-cpu-enabled');
+      const memoryEnabled = document.querySelector('#settings-memory-enabled');
+      const keyboardEnabled = document.querySelector(
+        '#settings-keyboard-enabled',
+      );
+      const mediaEnabled = document.querySelector('#settings-media-enabled');
+      const bluetoothEnabled = document.querySelector(
+        '#settings-bluetooth-enabled',
+      );
+      const bluetoothInterval = document.querySelector(
+        '#settings-bluetooth-interval',
+      );
+      const resetButton = document.querySelector('#settings-reset');
+      const statusElement = document.querySelector('#settings-status');
+
+      let settings = null;
+      let intervalOptions = { gpu: [], bluetooth: [] };
+      let isMenuVisible = true;
+      let blurCloseTimeoutId = null;
+      let requestCounter = 0;
+      let pendingStateRequestId = null;
+      let statusTimeoutId = null;
+
+      function formatInterval(milliseconds) {
+        if (milliseconds >= 60000) {
+          return `${Math.round(milliseconds / 60000)} мин`;
+        }
+        return `${Math.round(milliseconds / 1000)} с`;
+      }
+
+      function fillSelect(select, options, value) {
+        select.replaceChildren();
+        for (const option of options) {
+          const element = document.createElement('option');
+          element.value = String(option);
+          element.textContent = formatInterval(option);
+          if (option === value) element.selected = true;
+          select.append(element);
+        }
+      }
+
+      function setStatus(text, isError = false) {
+        statusElement.textContent = text;
+        statusElement.classList.toggle('settings-status-error', isError);
+      }
+
+      function flashStatus(text) {
+        setStatus(text);
+        if (statusTimeoutId !== null) clearTimeout(statusTimeoutId);
+        statusTimeoutId = setTimeout(() => {
+          statusTimeoutId = null;
+          setStatus('');
+        }, 1500);
+      }
+
+      function render() {
+        if (!settings) return;
+
+        gpuEnabled.checked = settings.gpu.enabled;
+        cpuEnabled.checked = settings.cpu.enabled;
+        memoryEnabled.checked = settings.memory.enabled;
+        keyboardEnabled.checked = settings.keyboard.enabled;
+        mediaEnabled.checked = settings.media.enabled;
+        bluetoothEnabled.checked = settings.bluetooth.enabled;
+
+        fillSelect(
+          gpuInterval,
+          intervalOptions.gpu,
+          settings.gpu.refreshIntervalMs,
+        );
+        gpuInterval.disabled = !settings.gpu.enabled;
+
+        fillSelect(
+          bluetoothInterval,
+          intervalOptions.bluetooth,
+          settings.bluetooth.refreshIntervalMs,
+        );
+        bluetoothInterval.disabled = !settings.bluetooth.enabled;
+      }
+
+      function collectSettings() {
+        return {
+          gpu: {
+            enabled: gpuEnabled.checked,
+            refreshIntervalMs:
+              Number(gpuInterval.value) || settings.gpu.refreshIntervalMs,
+          },
+          bluetooth: {
+            enabled: bluetoothEnabled.checked,
+            refreshIntervalMs:
+              Number(bluetoothInterval.value) ||
+              settings.bluetooth.refreshIntervalMs,
+          },
+          keyboard: { enabled: keyboardEnabled.checked },
+          cpu: { enabled: cpuEnabled.checked },
+          memory: { enabled: memoryEnabled.checked },
+          media: { enabled: mediaEnabled.checked },
+        };
+      }
+
+      function requestSettings() {
+        const requestId = `settings-${Date.now()}-${++requestCounter}`;
+        pendingStateRequestId = requestId;
+        setStatus('Загрузка...');
+        settingsChannel.postMessage({ type: 'request-settings', requestId });
+
+        setTimeout(() => {
+          if (pendingStateRequestId !== requestId) return;
+          pendingStateRequestId = null;
+          setStatus('Панель не ответила', true);
+        }, 1500);
+      }
+
+      function sendUpdate() {
+        if (!settings) return;
+        settings = collectSettings();
+        render();
+
+        const requestId = `apply-${Date.now()}-${++requestCounter}`;
+        settingsChannel.postMessage({
+          type: 'update-settings',
+          requestId,
+          settings,
+        });
+      }
+
+      function resetSettings() {
+        settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+        render();
+        sendUpdate();
+      }
+
+      async function setMenuVisibility(visible) {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (visible) {
+            await widgetWindow.show();
+          } else {
+            await widgetWindow.hide();
+          }
+          isMenuVisible = visible;
+          if (visible) requestSettings();
+          return true;
+        } catch (error) {
+          console.error('Failed to change settings menu visibility:', error);
+          setStatus(
+            `Не удалось ${visible ? 'показать' : 'скрыть'} настройки`,
+            true,
+          );
+          return false;
+        }
+      }
+
+      async function readMenuVisibility() {
+        try {
+          const widgetWindow = zebar.currentWidget().window.tauri;
+          if (typeof widgetWindow.isVisible === 'function') {
+            return await widgetWindow.isVisible();
+          }
+        } catch (error) {
+          console.error('Failed to read settings menu visibility:', error);
+        }
+        return isMenuVisible;
+      }
+
+      function cancelBlurClose() {
+        if (blurCloseTimeoutId !== null) {
+          clearTimeout(blurCloseTimeoutId);
+          blurCloseTimeoutId = null;
+        }
+      }
+
+      for (const control of [
+        gpuEnabled,
+        cpuEnabled,
+        memoryEnabled,
+        keyboardEnabled,
+        mediaEnabled,
+        bluetoothEnabled,
+        gpuInterval,
+        bluetoothInterval,
+      ]) {
+        control.addEventListener('change', sendUpdate);
+      }
+      resetButton.addEventListener('click', resetSettings);
+
+      settingsChannel.addEventListener('message', event => {
+        const data = event.data;
+        if (!data || typeof data !== 'object') return;
+
+        if (data.type === 'settings-state') {
+          if (pendingStateRequestId === data.requestId) {
+            pendingStateRequestId = null;
+          }
+          if (data.options) {
+            intervalOptions = { ...intervalOptions, ...data.options };
+          }
+          if (data.settings) {
+            settings = data.settings;
+            render();
+            setStatus('');
+          }
+        } else if (data.type === 'settings-applied') {
+          if (data.options) {
+            intervalOptions = { ...intervalOptions, ...data.options };
+          }
+          if (data.settings) {
+            settings = data.settings;
+            render();
+          }
+          flashStatus('Сохранено');
+        } else if (data.type === 'cancel-blur-close') {
+          cancelBlurClose();
+        } else if (data.type === 'toggle') {
+          const requestId = event.data.requestId;
+          if (typeof requestId === 'string') {
+            settingsChannel.postMessage({ type: 'toggle-ack', requestId });
+          }
+
+          (async () => {
+            const visible = await readMenuVisibility();
+            const success = await setMenuVisibility(!visible);
+            if (typeof requestId === 'string') {
+              settingsChannel.postMessage({
+                type: 'toggle-result',
+                requestId,
+                success,
+              });
+            }
+          })();
+        } else if (data.type === 'query') {
+          settingsChannel.postMessage({
+            type: 'state',
+            requestId: data.requestId,
+            visible: isMenuVisible,
+          });
+        }
+      });
+
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuVisibility(false);
+      });
+
+      window.addEventListener('blur', () => {
+        cancelBlurClose();
+        blurCloseTimeoutId = setTimeout(async () => {
+          blurCloseTimeoutId = null;
+          if (document.hasFocus()) return;
+          const visible = await readMenuVisibility();
+          if (visible) await setMenuVisibility(false);
+        }, 120);
+      });
+
+      window.addEventListener('focus', cancelBlurClose);
+
+      requestSettings();
+    </script>
+  </body>
+</html>
