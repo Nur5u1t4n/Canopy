@@ -12,7 +12,9 @@ actions for Windows media sessions, and show artwork when the Zebar media
 provider exposes it. The home menu on the left opens common user folders.
 Its home-folder shortcut is labelled with the current Windows login name.
 The Bluetooth tray icon on the right turns the radio on and off and opens a
-menu that lists the paired devices.
+menu that lists the paired devices. The settings button opens a menu that
+toggles the layout badge, media controls, and CPU, memory, GPU, and Bluetooth
+tray items, and sets how often GPU and Bluetooth are polled.
 The bar reserves the top edge so maximized windows do not cover it.
 The popup menus stay warm in the background and close when they lose focus,
 such as when you click the desktop or another application.
@@ -24,9 +26,10 @@ This folder is a Zebar widget pack. Keep it one level below
 GUI, select **My widgets**, then start **Canopy Bar** and optionally enable
 **Run on startup**.
 
-Canopy does not register any keyboard shortcuts. The home menu, calendar, power
-menu, and Bluetooth menu open from their buttons on the bar. The bar starts each
-popup once and keeps it warm, so opening it never rebuilds the window.
+Canopy does not register any keyboard shortcuts. The home menu, calendar,
+settings, power menu, and Bluetooth menu open from their buttons on the bar.
+The bar starts each popup once and keeps it warm, so opening it never rebuilds
+the window.
 
 The workspace buttons require GlazeWM to be running with its Zebar provider
 available. CPU, memory, and clock are provided by Zebar.
@@ -164,6 +167,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
 - [ ] The Bluetooth tray icon turns the radio on and off, matching the Windows Settings toggle.
 - [ ] The Bluetooth menu shows the current state, lists paired devices with their connection status, scans for available devices, pairs one from the panel, and its settings button opens Windows Bluetooth settings.
+- [ ] The settings button opens the settings menu; toggling GPU, CPU, memory, keyboard layout, media, or Bluetooth hides or restores the matching bar item immediately, and changing the GPU or Bluetooth interval takes effect without a restart.
+- [ ] Reset in the settings menu restores the default visibility and intervals.
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.

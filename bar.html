@@ -112,7 +112,7 @@
           title="Раскладка клавиатуры: неизвестно"
           >--</span
         >
-        <div class="metric" role="group" aria-label="ЦП">
+        <div id="cpu-metric" class="metric" role="group" aria-label="ЦП">
           <span class="metric-label cpu-label" title="ЦП">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="6" y="6" width="12" height="12" rx="2.5" />
@@ -124,7 +124,7 @@
           </span>
           <span id="cpu" class="metric-value">--</span>
         </div>
-        <div class="metric" role="group" aria-label="ОЗУ">
+        <div id="memory-metric" class="metric" role="group" aria-label="ОЗУ">
           <span class="metric-label memory-label" title="ОЗУ">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="2.5" y="6.5" width="19" height="8.5" rx="1.5" />
@@ -265,6 +265,22 @@
           </span>
         </div>
         <button
+          id="settings-toggle"
+          class="settings-toggle"
+          type="button"
+          aria-label="Открыть настройки Canopy"
+          aria-haspopup="dialog"
+          title="Настройки"
+          data-default-title="Настройки"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.99 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"
+            />
+          </svg>
+        </button>
+        <button
           id="power-menu-toggle"
           class="power-menu-toggle"
           type="button"
@@ -304,6 +320,8 @@
       const keyboardLayout = document.querySelector('#keyboard-layout');
       const cpuValue = document.querySelector('#cpu');
       const memoryValue = document.querySelector('#memory');
+      const cpuMetric = document.querySelector('#cpu-metric');
+      const memoryMetric = document.querySelector('#memory-metric');
       const integratedGpuMetric = document.querySelector('#integrated-gpu');
       const integratedGpuValue = document.querySelector('#gpu-integrated-value');
       const discreteGpuMetric = document.querySelector('#discrete-gpu');
@@ -324,6 +342,7 @@
       const homeMenuToggle = document.querySelector('#home-menu-toggle');
       const calendarToggle = document.querySelector('#calendar-toggle');
       const powerMenuToggle = document.querySelector('#power-menu-toggle');
+      const settingsToggle = document.querySelector('#settings-toggle');
       const trayWifi = document.querySelector('#tray-wifi');
       const trayBluetooth = document.querySelector('#tray-bluetooth');
       const traySound = document.querySelector('#tray-sound');
@@ -337,11 +356,25 @@
       const powerMenuChannel = new BroadcastChannel('canopy-power-menu');
       const volumeOsdChannel = new BroadcastChannel('canopy-volume-osd');
       const bluetoothChannel = new BroadcastChannel('canopy-bluetooth');
+      const settingsChannel = new BroadcastChannel('canopy-settings');
       let menuRequestId = 0;
       const handlingMenuToggles = new WeakSet();
       const powerMenuAckTimeoutMs = 100;
       const powerMenuResultTimeoutMs = 2000;
-      const gpuRefreshIntervalMs = 3000;
+      const SETTINGS_STORAGE_KEY = 'canopy-settings-v1';
+      const GPU_INTERVAL_OPTIONS = [1000, 2000, 3000, 5000, 10000, 30000];
+      const BLUETOOTH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000, 60000];
+      const MIN_REFRESH_INTERVAL_MS = 500;
+      const MAX_REFRESH_INTERVAL_MS = 60000;
+      const DEFAULT_SETTINGS = {
+        gpu: { enabled: true, refreshIntervalMs: 3000 },
+        bluetooth: { enabled: true, refreshIntervalMs: 5000 },
+        keyboard: { enabled: true },
+        cpu: { enabled: true },
+        memory: { enabled: true },
+        media: { enabled: true },
+      };
+      let settings = loadSettings();
       const gpuTooltipAckTimeoutMs = 150;
       const gpuTooltipHideDelayMs = 300;
       const volumeOsdAckTimeoutMs = 400;
@@ -364,7 +397,7 @@
       let bluetoothState = { enabled: false, present: false };
       let isBluetoothToggleInProgress = false;
       let bluetoothPollIntervalId = null;
-      const bluetoothPollIntervalMs = 5000;
+      let gpuPollIntervalId = null;
       let gpuAdapters = null;
       let gpuUsageByAdapter = new Map();
       let isGpuPollInProgress = false;
@@ -381,6 +414,148 @@
       let mediaArtworkInvalid = false;
       let mediaProgressState = null;
       let mediaProgressTimerId = null;
+      let gpuPollIntervalMs = null;
+      let bluetoothPollMs = null;
+
+      function pickEnabled(value, fallback) {
+        return typeof value === 'boolean' ? value : fallback;
+      }
+
+      function clampIntervalMs(value, fallback, options) {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric)) return fallback;
+        const rounded = Math.min(
+          MAX_REFRESH_INTERVAL_MS,
+          Math.max(MIN_REFRESH_INTERVAL_MS, Math.round(numeric)),
+        );
+        if (options.includes(rounded)) return rounded;
+        return options.reduce(
+          (best, option) =>
+            Math.abs(option - rounded) < Math.abs(best - rounded)
+              ? option
+              : best,
+          options[0],
+        );
+      }
+
+      function normalizeSettings(value) {
+        const source = value && typeof value === 'object' ? value : {};
+        const section = name =>
+          source[name] && typeof source[name] === 'object' ? source[name] : {};
+        const gpu = section('gpu');
+        const bluetooth = section('bluetooth');
+        const keyboard = section('keyboard');
+        const cpu = section('cpu');
+        const memory = section('memory');
+        const media = section('media');
+
+        return {
+          gpu: {
+            enabled: pickEnabled(gpu.enabled, DEFAULT_SETTINGS.gpu.enabled),
+            refreshIntervalMs: clampIntervalMs(
+              gpu.refreshIntervalMs,
+              DEFAULT_SETTINGS.gpu.refreshIntervalMs,
+              GPU_INTERVAL_OPTIONS,
+            ),
+          },
+          bluetooth: {
+            enabled: pickEnabled(
+              bluetooth.enabled,
+              DEFAULT_SETTINGS.bluetooth.enabled,
+            ),
+            refreshIntervalMs: clampIntervalMs(
+              bluetooth.refreshIntervalMs,
+              DEFAULT_SETTINGS.bluetooth.refreshIntervalMs,
+              BLUETOOTH_INTERVAL_OPTIONS,
+            ),
+          },
+          keyboard: {
+            enabled: pickEnabled(keyboard.enabled, DEFAULT_SETTINGS.keyboard.enabled),
+          },
+          cpu: { enabled: pickEnabled(cpu.enabled, DEFAULT_SETTINGS.cpu.enabled) },
+          memory: {
+            enabled: pickEnabled(memory.enabled, DEFAULT_SETTINGS.memory.enabled),
+          },
+          media: {
+            enabled: pickEnabled(media.enabled, DEFAULT_SETTINGS.media.enabled),
+          },
+        };
+      }
+
+      function loadSettings() {
+        try {
+          const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
+          return normalizeSettings(stored === null ? null : JSON.parse(stored));
+        } catch (error) {
+          console.error('Failed to load Canopy settings:', error);
+          return normalizeSettings(null);
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+        } catch (error) {
+          console.error('Failed to save Canopy settings:', error);
+        }
+      }
+
+      function stopGpuPolling() {
+        if (gpuPollIntervalId !== null) {
+          clearInterval(gpuPollIntervalId);
+          gpuPollIntervalId = null;
+        }
+        gpuPollIntervalMs = null;
+      }
+
+      function startGpuPolling() {
+        if (!settings.gpu.enabled) {
+          stopGpuPolling();
+          return;
+        }
+        if (
+          gpuPollIntervalId !== null &&
+          gpuPollIntervalMs === settings.gpu.refreshIntervalMs
+        ) {
+          return;
+        }
+
+        stopGpuPolling();
+        updateGpuUsage();
+        gpuPollIntervalMs = settings.gpu.refreshIntervalMs;
+        gpuPollIntervalId = setInterval(updateGpuUsage, gpuPollIntervalMs);
+      }
+
+      function applySettings() {
+        cpuMetric.hidden = !settings.cpu.enabled;
+        memoryMetric.hidden = !settings.memory.enabled;
+        keyboardLayout.hidden = !settings.keyboard.enabled;
+        integratedGpuMetric.hidden = !settings.gpu.enabled;
+        discreteGpuMetric.hidden = !settings.gpu.enabled;
+
+        if (settings.gpu.enabled) {
+          startGpuPolling();
+        } else {
+          stopGpuPolling();
+          if (hoveredGpuType !== null) {
+            hoveredGpuType = null;
+            gpuTooltipChannel.postMessage({ type: 'hide' });
+          }
+        }
+
+        trayBluetooth.hidden = !settings.bluetooth.enabled;
+        if (settings.bluetooth.enabled) {
+          startBluetoothPolling();
+        } else {
+          stopBluetoothPolling();
+        }
+
+        if (!settings.media.enabled && mediaProgressTimerId !== null) {
+          clearInterval(mediaProgressTimerId);
+          mediaProgressTimerId = null;
+        }
+        renderMedia(providers.outputMap.media);
+      }
 
       async function runGpuMonitor(mode) {
         const result = await zebar.shellExec('powershell.exe', [
@@ -465,6 +640,7 @@
       }
 
       async function showGpuTooltip(gpuType) {
+        if (!settings.gpu.enabled) return;
         const adapter = gpuAdapters?.[gpuType];
         if (!adapter) return;
 
@@ -502,6 +678,7 @@
       }
 
       async function updateGpuUsage() {
+        if (!settings.gpu.enabled) return;
         if (isGpuPollInProgress) return;
         isGpuPollInProgress = true;
 
@@ -1093,11 +1270,24 @@
       }
 
       function startBluetoothPolling() {
-        if (bluetoothPollIntervalId !== null) return;
+        if (!settings.bluetooth.enabled) {
+          stopBluetoothPolling();
+          return;
+        }
+        if (
+          bluetoothPollIntervalId !== null &&
+          bluetoothPollMs === settings.bluetooth.refreshIntervalMs
+        ) {
+          return;
+        }
+
+        stopBluetoothPolling();
+        bluetoothPollMs = settings.bluetooth.refreshIntervalMs;
+        loadBluetoothState().then(() => renderBluetoothTray());
         bluetoothPollIntervalId = setInterval(async () => {
           await loadBluetoothState();
           renderBluetoothTray();
-        }, bluetoothPollIntervalMs);
+        }, bluetoothPollMs);
       }
 
       function stopBluetoothPolling() {
@@ -1105,6 +1295,7 @@
           clearInterval(bluetoothPollIntervalId);
           bluetoothPollIntervalId = null;
         }
+        bluetoothPollMs = null;
       }
 
       bluetoothChannel.addEventListener('message', event => {
@@ -1185,7 +1376,7 @@
 
       function renderMedia(media) {
         const session = media?.currentSession;
-        mediaControls.hidden = !session;
+        mediaControls.hidden = !session || !settings.media.enabled;
         if (!session) {
           mediaControlError = null;
           mediaControlErrorSessionId = null;
@@ -1271,7 +1462,11 @@
             updatedAt: performance.now(),
           };
         }
-        if (session.isPlaying && mediaProgressTimerId === null) {
+        if (
+          session.isPlaying &&
+          settings.media.enabled &&
+          mediaProgressTimerId === null
+        ) {
           mediaProgressTimerId = setInterval(renderMediaProgress, 1000);
         } else if (!session.isPlaying && mediaProgressTimerId !== null) {
           clearInterval(mediaProgressTimerId);
@@ -1417,6 +1612,15 @@
           'меню питания',
         ),
       );
+      settingsToggle.addEventListener('click', () =>
+        toggleMenu(
+          settingsToggle,
+          settingsChannel,
+          'Settings',
+          'Settings',
+          'настройки',
+        ),
+      );
       traySound.addEventListener('click', toggleSoundMute);
       traySound.addEventListener('pointerenter', warmVolumeOsd);
       traySound.addEventListener('wheel', handleSoundWheel, { passive: false });
@@ -1430,15 +1634,46 @@
       });
 
       trayBluetooth.addEventListener('click', toggleBluetoothMenu);
-      loadBluetoothState();
-      renderBluetoothTray();
-      startBluetoothPolling();
+
+      settingsChannel.addEventListener('message', event => {
+        const data = event.data;
+        if (!data || typeof data !== 'object') return;
+
+        const intervalOptions = {
+          gpu: GPU_INTERVAL_OPTIONS,
+          bluetooth: BLUETOOTH_INTERVAL_OPTIONS,
+        };
+
+        if (data.type === 'request-settings') {
+          settingsChannel.postMessage({
+            type: 'settings-state',
+            requestId: data.requestId,
+            settings,
+            options: intervalOptions,
+          });
+        } else if (data.type === 'update-settings') {
+          const nextSettings = normalizeSettings(data.settings);
+          const changed =
+            JSON.stringify(nextSettings) !== JSON.stringify(settings);
+          settings = nextSettings;
+          saveSettings();
+          if (changed) applySettings();
+          settingsChannel.postMessage({
+            type: 'settings-applied',
+            requestId: data.requestId,
+            settings,
+            options: intervalOptions,
+          });
+        }
+      });
 
       providers.onOutput(render);
-      providers.onError(() => renderTray(providers.outputMap));
+      providers.onError(() => {
+        renderTray(providers.outputMap);
+        renderKeyboardLayout();
+      });
       render();
-      updateGpuUsage();
-      setInterval(updateGpuUsage, gpuRefreshIntervalMs);
+      applySettings();
     </script>
   </body>
 </html>
