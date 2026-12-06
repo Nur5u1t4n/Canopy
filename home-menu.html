@@ -35,8 +35,8 @@
       let focusPollIntervalId = null;
       let isFocusCheckInProgress = false;
       let menuShownAt = Date.now();
-      const FOCUS_CHECK_INTERVAL = 250;
-      const FOCUS_GRACE_PERIOD = 500;
+      const FOCUS_CHECK_INTERVAL = 100;
+      const FOCUS_GRACE_PERIOD = 200;
       let folders = [];
       let userDisplayName = '';
 
@@ -226,7 +226,7 @@
           } catch (error) {
             console.error('Failed to check Home Menu focus:', error);
           }
-        }, 150);
+        }, 80);
       }
 
       menuWindow.onFocusChanged(({ payload: focused }) => {
