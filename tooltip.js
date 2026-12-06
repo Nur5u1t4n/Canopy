@@ -1,5 +1,4 @@
 import * as zebar from 'https://esm.sh/zebar@3.0';
-import { LogicalPosition } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
 
 const channel = new BroadcastChannel('canopy-tooltip');
 const TOOLTIP_WIDGET = 'Canopy Tooltip';
