@@ -54,6 +54,25 @@
       let pendingHeight = null;
       let resizeInProgress = false;
 
+      const userDisplayNameScript = String.raw`$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$account = Get-CimInstance -ClassName Win32_UserAccount -Filter "SID='$sid'" | Select-Object -First 1
+$displayName = $account.FullName
+if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
+[Console]::Write($displayName.Trim())`;
+
+      function encodePowerShellScript(source) {
+        const bytes = new Uint8Array(source.length * 2);
+        for (let index = 0; index < source.length; index += 1) {
+          const code = source.charCodeAt(index);
+          bytes[index * 2] = code & 0xff;
+          bytes[index * 2 + 1] = code >> 8;
+        }
+
+        return btoa(String.fromCharCode(...bytes));
+      }
+
       function clearStatus() {
         statusElement.textContent = '';
         statusElement.title = '';
@@ -116,7 +135,11 @@
           icon.setAttribute('aria-hidden', 'true');
           icon.innerHTML = folderIcons[folder.icon] || folderIcons.folder;
 
+          button.title = button.dataset.label;
+          button.setAttribute('aria-label', button.dataset.label);
+
           const label = document.createElement('span');
+          label.className = 'home-folder-label';
           label.textContent = button.dataset.label;
           button.append(icon, label);
           folderList.append(button);
@@ -200,10 +223,30 @@
             throw new Error(identity.stderr || 'whoami failed');
           }
 
-          const userName = identity.stdout.trim().split('\\').pop();
-          if (!userName) throw new Error('Windows account name is empty');
+          const accountName = identity.stdout.trim().split('\\').pop();
+          if (!accountName) throw new Error('Windows account name is empty');
 
-          userDisplayName = userName;
+          let displayName = accountName;
+          try {
+            const profile = await zebar.shellExec('powershell.exe', [
+              '-NoProfile',
+              '-NonInteractive',
+              '-EncodedCommand',
+              encodePowerShellScript(userDisplayNameScript),
+            ]);
+
+            if (profile.code !== 0) {
+              throw new Error(
+                profile.stderr || `PowerShell exited with code ${profile.code}`,
+              );
+            }
+
+            displayName = profile.stdout.trim() || accountName;
+          } catch (error) {
+            console.warn('Failed to read the Windows display name; using the account name:', error);
+          }
+
+          userDisplayName = displayName;
           renderFolders();
         } catch (error) {
           console.error('Failed to read the Windows account name:', error);
