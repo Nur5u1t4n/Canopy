@@ -1815,9 +1815,12 @@ button.tray-item:disabled {
 }
 
 .canopy-tooltip {
-  display: block;
-  width: 100%;
-  height: 100%;
+  display: -webkit-box;
+  width: max-content;
+  max-width: 280px;
+  min-width: 0;
+  height: auto;
+  box-sizing: border-box;
   overflow: hidden;
   padding: 8px 11px;
   color: var(--fg);
@@ -1826,7 +1829,6 @@ button.tray-item:disabled {
   line-height: 1.4;
   overflow-wrap: anywhere;
   text-overflow: ellipsis;
-  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

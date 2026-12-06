@@ -10,7 +10,7 @@
 
     <script type="module">
       import * as zebar from 'https://esm.sh/zebar@3.0';
-      import { LogicalPosition } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
+      import { LogicalPosition, LogicalSize } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
 
       const channel = new BroadcastChannel('canopy-tooltip');
       const tooltip = document.querySelector('#canopy-tooltip');
@@ -29,8 +29,33 @@
         activeRequestId = message.requestId;
         try {
           tooltip.textContent = message.text;
+          const { width, height } = tooltip.getBoundingClientRect();
+          const tooltipWidth = Math.ceil(width);
+          const tooltipHeight = Math.ceil(height);
+          const screenLeft = window.screen.availLeft ?? 0;
+          const screenTop = window.screen.availTop ?? 0;
+          const screenRight = screenLeft + window.screen.availWidth;
+          const screenBottom = screenTop + window.screen.availHeight;
+          const edgePadding = 8;
+          const x = Math.max(
+            screenLeft + edgePadding,
+            Math.min(
+              message.pointerX + 14,
+              screenRight - tooltipWidth - edgePadding,
+            ),
+          );
+          let y = message.pointerY + 14;
+          if (y + tooltipHeight > screenBottom - edgePadding) {
+            y = message.pointerY - tooltipHeight - 14;
+          }
+          y = Math.max(screenTop + edgePadding, y);
+
+          await widgetWindow.setSize(
+            new LogicalSize(tooltipWidth, tooltipHeight),
+          );
+          if (activeRequestId !== message.requestId) return;
           await widgetWindow.setPosition(
-            new LogicalPosition(message.x, message.y),
+            new LogicalPosition(Math.round(x), Math.round(y)),
           );
           if (activeRequestId !== message.requestId) return;
           await widgetWindow.show();
