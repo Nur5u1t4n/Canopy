@@ -102,6 +102,12 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.home-menu-toggle[hidden],
+.calendar-toggle[hidden],
+.power-menu-toggle[hidden] {
+  display: none !important;
+}
+
 .home-menu-toggle {
   display: grid;
   width: 28px;
