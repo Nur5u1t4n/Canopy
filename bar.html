@@ -915,17 +915,47 @@
         } else if (!output.network) {
           setTrayItem(trayWifi, 'unknown', 'Wi-Fi: состояние неизвестно');
         } else {
-          const wifiInterface = output.network.defaultInterface;
-          const gateway = output.network.defaultGateway;
-          if (wifiInterface?.type === 'wifi' && gateway?.ssid) {
-            const signal = gateway.signalStrength;
+          const network = output.network;
+          const gateway = network.defaultGateway;
+          const hasUsableAddress = (networkInterface) =>
+            networkInterface.ipv4Addresses?.some(
+              address =>
+                !address.startsWith('169.254.') &&
+                !address.startsWith('127.'),
+            ) ||
+            networkInterface.ipv6Addresses?.some(address => {
+              const normalizedAddress = address.toLowerCase();
+              return (
+                !normalizedAddress.startsWith('fe80:') &&
+                normalizedAddress !== '::1'
+              );
+            });
+
+          const wifiInterface =
+            network.interfaces?.find(
+              networkInterface =>
+                networkInterface.type === 'wifi' &&
+                hasUsableAddress(networkInterface),
+            ) ??
+            network.interfaces?.find(
+              networkInterface =>
+                networkInterface.type === 'wifi' &&
+                networkInterface.isDefault,
+            ) ??
+            (network.defaultInterface?.type === 'wifi'
+              ? network.defaultInterface
+              : null);
+
+          if (wifiInterface) {
+            const ssid = gateway?.ssid?.trim();
+            const signal = gateway?.signalStrength;
             const signalText =
               signal == null ? '' : `, сигнал ${Math.round(signal)}%`;
-            setTrayItem(
-              trayWifi,
-              'on',
-              `Wi-Fi: ${gateway.ssid}${signalText}`,
-            );
+            const connectionLabel = ssid
+              ? `Wi-Fi: ${ssid}${signalText}`
+              : 'Wi-Fi: подключено';
+
+            setTrayItem(trayWifi, 'on', connectionLabel);
           } else {
             setTrayItem(trayWifi, 'off', 'Wi-Fi: нет подключения');
           }
