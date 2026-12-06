@@ -17,28 +17,21 @@
       import { LogicalSize } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
       import { getCurrentWindow } from 'https://esm.sh/@tauri-apps/api@2.0.2/window';
 
-      const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
+      const channel = new BroadcastChannel('canopy-home-menu');
       const menuWindow = getCurrentWindow();
-      const menuStatus = document.querySelector('#home-menu-status');
+      const root = document.documentElement;
       const folderList = document.querySelector('.home-folder-list');
       const emptyState = document.querySelector('#home-menu-empty');
+      const statusElement = document.querySelector('#home-menu-status');
+
       const MENU_WIDTH = 230;
       const MIN_MENU_HEIGHT = 74;
       const MAX_MENU_HEIGHT = 420;
       const MENU_FRAME_HEIGHT = 32;
       const FOLDER_ROW_HEIGHT = 34;
       const FOLDER_ROW_GAP = 3;
-      let pendingMenuHeight = null;
-      let isResizingMenu = false;
-      let blurCloseTimeoutId = null;
-      let isMenuVisible = true;
-      let focusPollIntervalId = null;
-      let isFocusCheckInProgress = false;
-      let menuShownAt = Date.now();
-      const FOCUS_CHECK_INTERVAL = 250;
-      const FOCUS_GRACE_PERIOD = 500;
-      let folders = [];
-      let userDisplayName = '';
+      const CLOSE_DELAY = 140;
+      const OPEN_GRACE_PERIOD = 450;
 
       const folderIcons = {
         home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>',
@@ -50,57 +43,154 @@
         folder: '<path d="M3 6h7l2 2h9v11H3z"/><path d="M3 9h18"/>',
       };
 
-      function resizeMenuToContent(enabledCount) {
-        const rowsHeight = enabledCount > 0
-          ? enabledCount * FOLDER_ROW_HEIGHT + (enabledCount - 1) * FOLDER_ROW_GAP
+      let folders = [];
+      let userDisplayName = '';
+      let pointerInside = false;
+      let closeTimer = null;
+      let openedAt = Date.now();
+      let isMenuVisible = true;
+      let desiredVisibility = true;
+      let visibilityQueue = Promise.resolve();
+      let pendingHeight = null;
+      let resizeInProgress = false;
+
+      function clearStatus() {
+        statusElement.textContent = '';
+        statusElement.title = '';
+        statusElement.classList.remove('home-menu-status-error');
+      }
+
+      function showError(message, error) {
+        statusElement.textContent = message;
+        statusElement.title = error ? String(error) : '';
+        statusElement.classList.add('home-menu-status-error');
+        resizeMenuToContent();
+      }
+
+      function resizeMenuToContent() {
+        const count = folders.filter(folder => folder.enabled).length;
+        const rowsHeight = count > 0
+          ? count * FOLDER_ROW_HEIGHT + (count - 1) * FOLDER_ROW_GAP
           : 42;
-        const statusHeight = menuStatus.textContent ? 24 : 0;
-        pendingMenuHeight = Math.min(
+        const statusHeight = statusElement.textContent ? 24 : 0;
+        pendingHeight = Math.min(
           MAX_MENU_HEIGHT,
           Math.max(MIN_MENU_HEIGHT, MENU_FRAME_HEIGHT + rowsHeight + statusHeight),
         );
 
-        if (isResizingMenu) return;
-        isResizingMenu = true;
+        if (resizeInProgress) return;
+        resizeInProgress = true;
 
         (async () => {
           try {
-            while (pendingMenuHeight !== null) {
-              const height = pendingMenuHeight;
-              pendingMenuHeight = null;
-              await menuWindow.setSize(
-                new LogicalSize(MENU_WIDTH, height),
-              );
+            while (pendingHeight !== null) {
+              const height = pendingHeight;
+              pendingHeight = null;
+              await menuWindow.setSize(new LogicalSize(MENU_WIDTH, height));
             }
           } catch (error) {
             console.error('Failed to resize Home Menu:', error);
           } finally {
-            isResizingMenu = false;
+            resizeInProgress = false;
           }
         })();
       }
 
       function renderFolders() {
         folderList.replaceChildren();
-        const enabledFolders = folders.filter(item => item.enabled);
+        const enabledFolders = folders.filter(folder => folder.enabled);
         emptyState.hidden = enabledFolders.length > 0;
+
         for (const folder of enabledFolders) {
           const button = document.createElement('button');
           button.className = 'home-folder';
           button.type = 'button';
           button.dataset.folder = folder.path;
-          button.dataset.label = folder.id === 'home' && userDisplayName ? userDisplayName : folder.label;
+          button.dataset.label = folder.id === 'home' && userDisplayName
+            ? userDisplayName
+            : folder.label;
+
           const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
           icon.setAttribute('class', 'home-folder-icon');
           icon.setAttribute('viewBox', '0 0 24 24');
           icon.setAttribute('aria-hidden', 'true');
           icon.innerHTML = folderIcons[folder.icon] || folderIcons.folder;
+
           const label = document.createElement('span');
           label.textContent = button.dataset.label;
           button.append(icon, label);
           folderList.append(button);
         }
-        resizeMenuToContent(enabledFolders.length);
+
+        resizeMenuToContent();
+      }
+
+      function cancelScheduledClose() {
+        if (closeTimer === null) return;
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+
+      function scheduleClose(delay = CLOSE_DELAY) {
+        cancelScheduledClose();
+        if (!desiredVisibility || pointerInside) return;
+
+        const graceRemaining = Math.max(0, OPEN_GRACE_PERIOD - (Date.now() - openedAt));
+        closeTimer = setTimeout(() => {
+          closeTimer = null;
+          if (desiredVisibility && !pointerInside) {
+            setMenuVisibility(false);
+          }
+        }, Math.max(delay, graceRemaining));
+      }
+
+      function setMenuVisibility(visible) {
+        desiredVisibility = visible;
+        if (visible) {
+          cancelScheduledClose();
+          openedAt = Date.now();
+        }
+
+        visibilityQueue = visibilityQueue.then(async () => {
+          const target = desiredVisibility;
+          if (target === isMenuVisible) return true;
+
+          try {
+            if (target) {
+              await menuWindow.show();
+            } else {
+              await menuWindow.hide();
+            }
+
+            isMenuVisible = target;
+            if (target) {
+              clearStatus();
+              resizeMenuToContent();
+            }
+            return true;
+          } catch (error) {
+            console.error('Failed to change Home Menu visibility:', error);
+            showError('Не удалось изменить видимость меню папок.', error);
+            return false;
+          }
+        });
+
+        return visibilityQueue;
+      }
+
+      async function openFolder(path, label) {
+        clearStatus();
+
+        try {
+          const result = await zebar.shellExec('explorer.exe', [path]);
+          if (result.code !== 0) {
+            console.warn('Explorer returned code ' + result.code + ' while opening ' + label + ':', result.stderr);
+          }
+          await setMenuVisibility(false);
+        } catch (error) {
+          console.error('Failed to open ' + label + ':', error);
+          showError('Не удалось открыть ' + label + '.', error);
+        }
       }
 
       async function loadHomeFolderName() {
@@ -117,82 +207,68 @@
           renderFolders();
         } catch (error) {
           console.error('Failed to read the Windows account name:', error);
-          menuStatus.textContent = 'Не удалось определить имя пользователя.';
-          menuStatus.title = String(error);
-          menuStatus.classList.add('home-menu-status-error');
-          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
+          showError('Не удалось определить имя пользователя.', error);
         }
       }
 
-      async function setMenuVisibility(visible) {
-        try {
-          if (visible) {
-            await menuWindow.show();
-            menuShownAt = Date.now();
-          } else {
-            await menuWindow.hide();
-          }
-          isMenuVisible = visible;
-          menuStatus.textContent = '';
-          menuStatus.title = '';
-          menuStatus.classList.remove('home-menu-status-error');
-          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
-          return true;
-        } catch (error) {
-          console.error('Failed to change home menu visibility:', error);
-          menuStatus.textContent = 'Не удалось изменить видимость меню папок.';
-          menuStatus.classList.add('home-menu-status-error');
-          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
-          return false;
-        }
+      function handlePointerEnter() {
+        pointerInside = true;
+        cancelScheduledClose();
       }
 
-      async function openFolder(path, label) {
-        menuStatus.textContent = '';
-        menuStatus.title = '';
-        menuStatus.classList.remove('home-menu-status-error');
-        resizeMenuToContent(folders.filter(folder => folder.enabled).length);
-
-        try {
-          const result = await zebar.shellExec('explorer.exe', [path]);
-          if (result.code !== 0) {
-            console.warn(`Explorer returned code ${result.code} while opening ${label}:`, result.stderr);
-          }
-          await setMenuVisibility(false);
-        } catch (error) {
-          console.error(`Failed to open ${label}:`, error);
-          menuStatus.textContent = `Не удалось открыть ${label}.`;
-          menuStatus.title = String(error);
-          menuStatus.classList.add('home-menu-status-error');
-          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
-        }
+      function handlePointerLeave() {
+        pointerInside = false;
+        scheduleClose();
       }
 
-      document.querySelector('.home-folder-list').addEventListener('click', event => {
+      root.addEventListener('pointerenter', handlePointerEnter);
+      root.addEventListener('pointerleave', handlePointerLeave);
+
+      folderList.addEventListener('click', event => {
         const button = event.target.closest('button[data-folder]');
         if (button) openFolder(button.dataset.folder, button.dataset.label);
       });
 
-      homeMenuChannel.addEventListener('message', event => {
-        if (event.data?.type === 'home-menu-settings' && Array.isArray(event.data.folders)) {
-          folders = event.data.folders.filter(folder => folder && typeof folder.path === 'string' && typeof folder.label === 'string');
-          renderFolders();
-        } else if (event.data?.type === 'hide') {
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
           setMenuVisibility(false);
-        } else if (event.data?.type === 'cancel-blur-close') {
-          if (blurCloseTimeoutId !== null) {
-            clearTimeout(blurCloseTimeoutId);
-            blurCloseTimeoutId = null;
-          }
-        } else if (event.data?.type === 'toggle') {
-          const requestId = event.data.requestId;
+        }
+      });
+
+      channel.addEventListener('message', event => {
+        const message = event.data;
+        if (!message || typeof message.type !== 'string') return;
+
+        if (message.type === 'home-menu-settings' && Array.isArray(message.folders)) {
+          folders = message.folders.filter(folder =>
+            folder &&
+            typeof folder.path === 'string' &&
+            typeof folder.label === 'string',
+          );
+          renderFolders();
+          return;
+        }
+
+        if (message.type === 'hide') {
+          setMenuVisibility(false);
+          return;
+        }
+
+        if (message.type === 'cancel-blur-close') {
+          cancelScheduledClose();
+          return;
+        }
+
+        if (message.type === 'toggle') {
+          const requestId = message.requestId;
           if (typeof requestId === 'string') {
-            homeMenuChannel.postMessage({ type: 'toggle-ack', requestId });
+            channel.postMessage({ type: 'toggle-ack', requestId });
           }
 
-          setMenuVisibility(!isMenuVisible).then(success => {
+          setMenuVisibility(!desiredVisibility).then(success => {
             if (typeof requestId === 'string') {
-              homeMenuChannel.postMessage({
+              channel.postMessage({
                 type: 'toggle-result',
                 requestId,
                 success,
@@ -202,64 +278,17 @@
         }
       });
 
-      window.addEventListener('keydown', event => {
-        if (event.key === 'Escape') setMenuVisibility(false);
-      });
-
-      function cancelBlurClose() {
-        if (blurCloseTimeoutId !== null) {
-          clearTimeout(blurCloseTimeoutId);
-          blurCloseTimeoutId = null;
-        }
-      }
-
-      function scheduleBlurClose() {
-        cancelBlurClose();
-        blurCloseTimeoutId = setTimeout(async () => {
-          blurCloseTimeoutId = null;
-          if (!isMenuVisible || Date.now() - menuShownAt < FOCUS_GRACE_PERIOD) return;
-
-          try {
-            if (!(await menuWindow.isFocused())) {
-              await setMenuVisibility(false);
-            }
-          } catch (error) {
-            console.error('Failed to check Home Menu focus:', error);
-          }
-        }, 150);
-      }
-
       menuWindow.onFocusChanged(({ payload: focused }) => {
         if (focused) {
-          cancelBlurClose();
-        } else {
-          scheduleBlurClose();
+          cancelScheduledClose();
+        } else if (!pointerInside) {
+          scheduleClose();
         }
       }).catch(error => {
         console.error('Failed to subscribe to Home Menu focus changes:', error);
       });
 
-      // The native focus event is not consistently delivered in every window transition.
-      // Polling is a fallback; it runs only while the menu is visible.
-      focusPollIntervalId = setInterval(async () => {
-        if (!isMenuVisible || isFocusCheckInProgress) return;
-        if (Date.now() - menuShownAt < FOCUS_GRACE_PERIOD) return;
-
-        isFocusCheckInProgress = true;
-        try {
-          if (await menuWindow.isFocused()) {
-            cancelBlurClose();
-          } else {
-            scheduleBlurClose();
-          }
-        } catch (error) {
-          console.error('Failed to poll Home Menu focus:', error);
-        } finally {
-          isFocusCheckInProgress = false;
-        }
-      }, FOCUS_CHECK_INTERVAL);
-
-      homeMenuChannel.postMessage({ type: 'request-home-menu-settings' });
+      channel.postMessage({ type: 'request-home-menu-settings' });
       loadHomeFolderName();
     </script>
   </body>
