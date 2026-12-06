@@ -56,6 +56,29 @@ This data is not sent to a service.
 After adding or changing widgets or shell permissions in `zpack.json`, fully
 exit and reopen Zebar so it reloads the pack configuration.
 
+## Wi-Fi
+
+The Wi-Fi tray indicator is read independently from Zebar's network provider.
+The bar polls `wifi.ps1` every five seconds. The helper identifies physical
+wireless adapters through Windows network adapter metadata, then matches an
+active adapter to `Get-NetConnectionProfile` by interface index. A matching
+connection profile means Wi-Fi is connected; its name is shown when available.
+A missing SSID does not turn a connected state into a disconnected state.
+
+The indicator distinguishes connected, disconnected, disabled, missing-adapter,
+and data-error states. VPN and virtual adapters are not used as the Wi-Fi source
+of truth. Signal strength is intentionally omitted until it can be obtained from
+a stable, locale-independent Windows API.
+
+The helper is invoked as:
+
+```powershell
+& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\wifi.ps1') -Mode state
+```
+
+It prints one compact JSON object to stdout. The Canopy Bar privilege in
+`zpack.json` allows only this exact script and `state` mode.
+
 ## Bluetooth
 
 The bar shows a Bluetooth tray icon (`bar.html`): it turns green when the radio

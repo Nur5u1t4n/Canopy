@@ -308,7 +308,6 @@
         media: { type: 'media' },
         audio: { type: 'audio' },
         battery: { type: 'battery', refreshInterval: 60000 },
-        network: { type: 'network', refreshInterval: 5000 },
         keyboard: { type: 'keyboard', refreshInterval: 100 },
         date: {
           type: 'date',
@@ -406,6 +405,9 @@
       let volumeOsdHideTimeoutId = null;
       let pendingVolumeOsdState = null;
       let bluetoothState = { enabled: false, present: false };
+      let wifiState = { status: 'unknown' };
+      let wifiPollIntervalId = null;
+      let isWifiPollInProgress = false;
       let isBluetoothToggleInProgress = false;
       let bluetoothPollIntervalId = null;
       let gpuPollIntervalId = null;
@@ -910,27 +912,87 @@
         element.title = label;
       }
 
-      function renderTray(output) {
-        if (providers.errorMap.network) {
-          setTrayItem(trayWifi, 'error', 'Wi-Fi: данные недоступны');
-        } else if (!output.network) {
-          setTrayItem(trayWifi, 'unknown', 'Wi-Fi: состояние неизвестно');
-        } else {
-          const wifiInterface = output.network.defaultInterface;
-          const gateway = output.network.defaultGateway;
-          if (wifiInterface?.type === 'wifi' && gateway?.ssid) {
-            const signal = gateway.signalStrength;
-            const signalText =
-              signal == null ? '' : `, сигнал ${Math.round(signal)}%`;
-            setTrayItem(
-              trayWifi,
-              'on',
-              `Wi-Fi: ${gateway.ssid}${signalText}`,
-            );
-          } else {
-            setTrayItem(trayWifi, 'off', 'Wi-Fi: нет подключения');
-          }
+      function renderWifiTray() {
+        const state = wifiState;
+        if (state.status === 'connected') {
+          const details = state.ssid ? `: ${state.ssid}` : ': подключено';
+          const signal =
+            Number.isFinite(state.signalStrength)
+              ? `, сигнал ${Math.round(state.signalStrength)}%`
+              : '';
+          setTrayItem(trayWifi, 'on', `Wi-Fi${details}${signal}`);
+          return;
         }
+
+        if (state.status === 'disconnected') {
+          setTrayItem(trayWifi, 'off', 'Wi-Fi: нет подключения');
+          return;
+        }
+
+        if (state.status === 'disabled') {
+          setTrayItem(trayWifi, 'off', 'Wi-Fi: адаптер выключен');
+          return;
+        }
+
+        if (state.status === 'not-found') {
+          setTrayItem(trayWifi, 'off', 'Wi-Fi: адаптер не найден');
+          return;
+        }
+
+        if (state.status === 'error') {
+          setTrayItem(trayWifi, 'error', 'Wi-Fi: данные недоступны');
+          return;
+        }
+
+        setTrayItem(trayWifi, 'unknown', 'Wi-Fi: состояние неизвестно');
+      }
+
+      async function loadWifiState() {
+        if (isWifiPollInProgress) return;
+        isWifiPollInProgress = true;
+
+        try {
+          const result = await zebar.shellExec('powershell.exe', [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\wifi.ps1') -Mode state`,
+          ]);
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr || `Wi-Fi monitor exited with code ${result.code}`,
+            );
+          }
+
+          const nextState = JSON.parse(result.stdout.trim());
+          const validStatuses = [
+            'connected',
+            'disconnected',
+            'disabled',
+            'not-found',
+            'unknown',
+            'error',
+          ];
+          wifiState = validStatuses.includes(nextState.status)
+            ? nextState
+            : { status: 'error' };
+        } catch (error) {
+          console.error('Failed to load Wi-Fi state:', error);
+          wifiState = { status: 'error' };
+        } finally {
+          isWifiPollInProgress = false;
+          renderWifiTray();
+        }
+      }
+
+      function startWifiPolling() {
+        if (wifiPollIntervalId !== null) return;
+        loadWifiState();
+        wifiPollIntervalId = setInterval(loadWifiState, 5000);
+      }
+
+      function renderTray(output) {
+        renderWifiTray();
 
         const playback = output.audio?.defaultPlaybackDevice;
         traySound.setAttribute('aria-pressed', 'false');
@@ -1875,6 +1937,7 @@
         renderKeyboardLayout();
       });
       render();
+      startWifiPolling();
       applySettings();
       disableBarActivation();
       getKeyboardLayoutHelper().catch(error => {
