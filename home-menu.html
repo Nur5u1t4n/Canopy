@@ -8,15 +8,26 @@
   <body class="home-menu-page">
     <main class="home-menu" role="dialog" aria-label="Быстрый доступ к папкам">
       <nav class="home-folder-list" aria-label="Папки пользователя"></nav>
+      <p id="home-menu-empty" class="home-menu-empty" hidden>Нет включённых папок. Добавьте их в настройках Canopy.</p>
       <p id="home-menu-status" class="home-menu-status" role="status" aria-live="polite"></p>
     </main>
 
     <script type="module">
       import * as zebar from 'https://esm.sh/zebar@3.0';
+      import { LogicalSize } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
 
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const menuStatus = document.querySelector('#home-menu-status');
       const folderList = document.querySelector('.home-folder-list');
+      const emptyState = document.querySelector('#home-menu-empty');
+      const MENU_WIDTH = 230;
+      const MIN_MENU_HEIGHT = 74;
+      const MAX_MENU_HEIGHT = 420;
+      const MENU_FRAME_HEIGHT = 32;
+      const FOLDER_ROW_HEIGHT = 34;
+      const FOLDER_ROW_GAP = 3;
+      let pendingMenuHeight = null;
+      let isResizingMenu = false;
       let blurCloseTimeoutId = null;
       let isMenuVisible = true;
       let folders = [];
@@ -32,9 +43,42 @@
         folder: '<path d="M3 6h7l2 2h9v11H3z"/><path d="M3 9h18"/>',
       };
 
+      function resizeMenuToContent(enabledCount) {
+        const rowsHeight = enabledCount > 0
+          ? enabledCount * FOLDER_ROW_HEIGHT + (enabledCount - 1) * FOLDER_ROW_GAP
+          : 42;
+        const statusHeight = menuStatus.textContent ? 24 : 0;
+        pendingMenuHeight = Math.min(
+          MAX_MENU_HEIGHT,
+          Math.max(MIN_MENU_HEIGHT, MENU_FRAME_HEIGHT + rowsHeight + statusHeight),
+        );
+
+        if (isResizingMenu) return;
+        isResizingMenu = true;
+
+        (async () => {
+          try {
+            while (pendingMenuHeight !== null) {
+              const height = pendingMenuHeight;
+              pendingMenuHeight = null;
+              await zebar.currentWidget().tauriWindow.setSize(
+                new LogicalSize(MENU_WIDTH, height),
+              );
+            }
+          } catch (error) {
+            console.error('Failed to resize Home Menu:', error);
+          } finally {
+            isResizingMenu = false;
+            if (pendingMenuHeight !== null) resizeMenuToContent(enabledCount);
+          }
+        })();
+      }
+
       function renderFolders() {
         folderList.replaceChildren();
-        for (const folder of folders.filter(item => item.enabled)) {
+        const enabledFolders = folders.filter(item => item.enabled);
+        emptyState.hidden = enabledFolders.length > 0;
+        for (const folder of enabledFolders) {
           const button = document.createElement('button');
           button.className = 'home-folder';
           button.type = 'button';
@@ -50,6 +94,7 @@
           button.append(icon, label);
           folderList.append(button);
         }
+        resizeMenuToContent(enabledFolders.length);
       }
 
       async function loadHomeFolderName() {
@@ -69,12 +114,13 @@
           menuStatus.textContent = 'Не удалось определить имя пользователя.';
           menuStatus.title = String(error);
           menuStatus.classList.add('home-menu-status-error');
+          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
         }
       }
 
       async function setMenuVisibility(visible) {
         try {
-          const widgetWindow = zebar.currentWidget().window.tauri;
+          const widgetWindow = zebar.currentWidget().tauriWindow;
           if (visible) {
             await widgetWindow.show();
           } else {
@@ -89,6 +135,7 @@
           console.error('Failed to change home menu visibility:', error);
           menuStatus.textContent = 'Не удалось изменить видимость меню папок.';
           menuStatus.classList.add('home-menu-status-error');
+          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
           return false;
         }
       }
@@ -109,6 +156,7 @@
           menuStatus.textContent = `Не удалось открыть ${label}.`;
           menuStatus.title = String(error);
           menuStatus.classList.add('home-menu-status-error');
+          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
         }
       }
 
