@@ -62,9 +62,10 @@ try {
         Select-Object -First 1
 
     if ($null -ne $profile) {
+        $ssid = if ([string]::IsNullOrWhiteSpace($profile.Name)) { $null } else { $profile.Name }
         Write-Result @{
             status = 'connected'
-            ssid = if ([string]::IsNullOrWhiteSpace($profile.Name)) { $null } else { $profile.Name }
+            ssid = $ssid
             adapter = $activeAdapter.Name
             signalStrength = $null
             interfaceIndex = $activeAdapter.ifIndex
