@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="canopy-tooltip-page">
+    <main id="canopy-tooltip" class="canopy-tooltip" role="tooltip"></main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+      import { LogicalPosition, LogicalSize } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
+
+      const channel = new BroadcastChannel('canopy-tooltip');
+      const tooltip = document.querySelector('#canopy-tooltip');
+      const widgetWindow = zebar.currentWidget().window.tauri;
+      let activeRequestId = null;
+      const EDGE_PADDING = 8;
+      const POINTER_OFFSET = 14;
+
+      function measureTooltip() {
+        const bounds = tooltip.getBoundingClientRect();
+        return { width: Math.ceil(bounds.width), height: Math.ceil(bounds.height) };
+      }
+
+      function getTooltipPosition(message, size) {
+        const screenLeft = window.screen.availLeft ?? 0;
+        const screenTop = window.screen.availTop ?? 0;
+        const screenWidth = window.screen.availWidth || window.screen.width;
+        const screenHeight = window.screen.availHeight || window.screen.height;
+        const screenRight = screenLeft + screenWidth;
+        const screenBottom = screenTop + screenHeight;
+        const x = Math.max(screenLeft + EDGE_PADDING,
+          Math.min(message.pointerX + POINTER_OFFSET, screenRight - size.width - EDGE_PADDING));
+        let y = message.pointerY + POINTER_OFFSET;
+        if (y + size.height > screenBottom - EDGE_PADDING) {
+          y = message.pointerY - size.height - POINTER_OFFSET;
+        }
+        return {
+          x: Math.round(x),
+          y: Math.round(Math.max(screenTop + EDGE_PADDING, y)),
+        };
+      }
+
+      async function hideTooltip() {
+        try {
+          await widgetWindow.hide();
+        } catch (error) {
+          console.error('Failed to hide Canopy Tooltip:', error);
+        }
+      }
+
+      async function showTooltip(message) {
+        activeRequestId = message.requestId;
+        try {
+          if (typeof widgetWindow.setIgnoreCursorEvents !== 'function') {
+            throw new Error('This Zebar runtime does not support click-through tooltip windows.');
+          }
+          await widgetWindow.setIgnoreCursorEvents(true);
+          tooltip.textContent = message.text;
+          const size = measureTooltip();
+          const position = getTooltipPosition(message, size);
+          await widgetWindow.setSize(new LogicalSize(size.width, size.height));
+          if (activeRequestId !== message.requestId) return;
+          await widgetWindow.setPosition(new LogicalPosition(position.x, position.y));
+          if (activeRequestId !== message.requestId) return;
+          await widgetWindow.show();
+          if (activeRequestId !== message.requestId) {
+            await widgetWindow.hide();
+            return;
+          }
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: true,
+          });
+        } catch (error) {
+          console.error('Failed to show Canopy Tooltip:', error);
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: false,
+          });
+        }
+      }
+
+      async function initialize() {
+        if (typeof widgetWindow.setIgnoreCursorEvents !== 'function') {
+          console.error('Canopy Tooltip requires click-through window support.');
+          return;
+        }
+        await widgetWindow.setIgnoreCursorEvents(true);
+        await hideTooltip();
+
+        channel.addEventListener('message', event => {
+          if (event.data?.type === 'show') {
+            showTooltip(event.data);
+          } else if (
+            event.data?.type === 'hide' &&
+            (!event.data.requestId || event.data.requestId === activeRequestId)
+          ) {
+            activeRequestId = null;
+            hideTooltip();
+          }
+        });
+      }
+
+      initialize().catch(error => {
+        console.error('Failed to initialize Canopy Tooltip:', error);
+      });
+    </script>
+  </body>
+</html>
