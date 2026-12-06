@@ -181,6 +181,9 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
+- [ ] Home Menu settings can hide and restore standard folders, add a custom absolute Windows path, and remove a custom entry.
+- [ ] Home Menu folder settings persist after restarting Zebar.
+- [ ] The workspace count setting displays between one and seven workspaces, while keeping the focused workspace visible.
 - [ ] No Canopy keyboard shortcuts are registered; the popups open only from their bar buttons.
 - [ ] The left side of the bar shows only the home-menu button; there is no keyboard-reference button.
 - [ ] Maximized windows leave the Canopy Bar visible at the top edge.
