@@ -11,7 +11,7 @@ track position, and playback progress, provide previous, play/pause, and next
 actions for Windows media sessions, and show artwork when the Zebar media
 provider exposes it. The home menu on the left opens common user folders. Its folder list is
 customizable in Settings: standard folders can be hidden, and custom absolute
-Windows folder paths can be added. The home-folder shortcut is labelled with
+Windows folder paths can be added, up to 12 folders in total. The home-folder shortcut is labelled with
 the current Windows login name. Workspace buttons can be limited to 1–7 visible
 items; the focused workspace remains visible even when it falls outside the
 configured first group.
