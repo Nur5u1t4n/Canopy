@@ -5,9 +5,6 @@ const TOOLTIP_WIDGET = 'Canopy Tooltip';
 const TOOLTIP_PRESET = 'Tooltip';
 const SHOW_DELAY_MS = 420;
 const HIDE_DELAY_MS = 100;
-const TOOLTIP_WIDTH = 300;
-const TOOLTIP_HEIGHT = 48;
-const EDGE_PADDING = 8;
 const POINTER_OFFSET = 14;
 
 let activeTarget = null;
@@ -35,7 +32,7 @@ function getTooltipTarget(node) {
   return node instanceof Element ? node.closest('[data-tooltip]') : null;
 }
 
-function getPosition(target, pointerEvent) {
+function getPointerPosition(target, pointerEvent) {
   const rect = target.getBoundingClientRect();
   const pointerX = Number.isFinite(pointerEvent?.screenX)
     ? pointerEvent.screenX
@@ -44,23 +41,7 @@ function getPosition(target, pointerEvent) {
     ? pointerEvent.screenY
     : window.screenY + rect.bottom;
 
-  const screenLeft = window.screen.availLeft ?? 0;
-  const screenTop = window.screen.availTop ?? 0;
-  const screenRight = screenLeft + window.screen.availWidth;
-  const screenBottom = screenTop + window.screen.availHeight;
-
-  const x = Math.max(
-    screenLeft + EDGE_PADDING,
-    Math.min(pointerX + POINTER_OFFSET, screenRight - TOOLTIP_WIDTH - EDGE_PADDING),
-  );
-
-  let y = pointerY + POINTER_OFFSET;
-  if (y + TOOLTIP_HEIGHT > screenBottom - EDGE_PADDING) {
-    y = pointerY - TOOLTIP_HEIGHT - POINTER_OFFSET;
-  }
-  y = Math.max(screenTop + EDGE_PADDING, y);
-
-  return { x: Math.round(x), y: Math.round(y) };
+  return { pointerX: Math.round(pointerX), pointerY: Math.round(pointerY) };
 }
 
 function sendMessageAndWait(message, expectedType, timeoutMs = 180) {
@@ -106,7 +87,7 @@ async function showTooltip(target, pointerEvent) {
 
   if (activeTarget !== target) return;
 
-  const position = getPosition(target, pointerEvent);
+  const position = getPointerPosition(target, pointerEvent);
   const id = `${Date.now()}-${++requestId}`;
   activeRequestId = id;
   const payload = {
