@@ -5,8 +5,6 @@ const TOOLTIP_WIDGET = 'Canopy Tooltip';
 const TOOLTIP_PRESET = 'Tooltip';
 const SHOW_DELAY_MS = 420;
 const HIDE_DELAY_MS = 90;
-const EDGE_PADDING = 8;
-const POINTER_OFFSET = 14;
 
 let activeTarget = null;
 let showTimeoutId = null;
