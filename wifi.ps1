@@ -16,7 +16,7 @@ try {
         Get-NetAdapter -IncludeHidden -ErrorAction Stop |
             Where-Object {
                 $medium = $_.NdisPhysicalMedium
-                ($medium -eq 9) -or ("$medium" -match 'WirelessLan|Native802_11')
+                ($medium -in @(1, 9)) -or ("$medium" -match 'WirelessLan|Native802_11')
             }
     )
 
