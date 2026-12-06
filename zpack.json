@@ -360,8 +360,8 @@
           "anchor": "top_right",
           "offsetX": "-8px",
           "offsetY": "44px",
-          "width": "300px",
-          "height": "500px",
+          "width": "620px",
+          "height": "480px",
           "monitorSelection": {
             "type": "primary"
           },
