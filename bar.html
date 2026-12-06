@@ -14,7 +14,7 @@
           type="button"
           aria-label="Открыть меню папок"
           aria-haspopup="dialog"
-          data-tooltip="Меню папок"
+          title="Меню папок"
           data-default-title="Меню папок"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +96,7 @@
           type="button"
           aria-label="Открыть календарь"
           aria-haspopup="dialog"
-          data-tooltip="Календарь"
+          title="Календарь"
           data-default-title="Календарь"
         >
           <time id="clock" class="clock">Загрузка...</time>
@@ -296,7 +296,6 @@
           </svg>
         </button>
       </section>
-      <div id="bar-tooltip" class="bar-tooltip" role="tooltip" hidden></div>
     </main>
 
     <script type="module">
@@ -315,44 +314,6 @@
           formatting: 'EEE dd.MM.yy HH:mm:ss',
           locale: 'ru',
         },
-      });
-
-      const barTooltip = document.querySelector('#bar-tooltip');
-      let tooltipTarget = null;
-
-      function hideBarTooltip() {
-        tooltipTarget = null;
-        barTooltip.hidden = true;
-        barTooltip.textContent = '';
-      }
-
-      function showBarTooltip(target) {
-        const message = target.dataset.tooltip?.trim();
-        if (!message) return hideBarTooltip();
-
-        tooltipTarget = target;
-        barTooltip.textContent = message;
-        barTooltip.hidden = false;
-        const targetRect = target.getBoundingClientRect();
-        const tooltipWidth = barTooltip.offsetWidth;
-        const maxLeft = Math.max(0, barTooltip.parentElement.clientWidth - tooltipWidth);
-        const centeredLeft = targetRect.left + targetRect.width / 2 - tooltipWidth / 2;
-        barTooltip.style.left = `${Math.min(maxLeft, Math.max(0, centeredLeft))}px`;
-      }
-
-      document.querySelector('.bar').addEventListener('pointerover', event => {
-        const target = event.target.closest('[data-tooltip]');
-        if (target) showBarTooltip(target);
-      });
-      document.querySelector('.bar').addEventListener('pointerout', event => {
-        if (tooltipTarget && !tooltipTarget.contains(event.relatedTarget)) hideBarTooltip();
-      });
-      document.querySelector('.bar').addEventListener('focusin', event => {
-        const target = event.target.closest('[data-tooltip]');
-        if (target) showBarTooltip(target);
-      });
-      document.querySelector('.bar').addEventListener('focusout', event => {
-        if (tooltipTarget && !tooltipTarget.contains(event.relatedTarget)) hideBarTooltip();
       });
 
       const workspaceList = document.querySelector('#workspaces');
