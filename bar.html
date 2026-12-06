@@ -105,13 +105,15 @@
       </section>
 
       <section class="right" aria-label="Состояние системы">
-        <span
+        <button
           id="keyboard-layout"
           class="layout-indicator"
+          type="button"
           aria-label="Раскладка клавиатуры: неизвестно"
           title="Раскладка клавиатуры: неизвестно"
-          >--</span
         >
+          --
+        </button>
         <div id="cpu-metric" class="metric" role="group" aria-label="ЦП">
           <span class="metric-label cpu-label" title="ЦП">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -406,6 +408,7 @@
       let hoveredGpuType = null;
       let gpuTooltipRequestId = 0;
       let lastGpuPollError = null;
+      let isKeyboardLayoutSwitchInProgress = false;
       let isMediaCommandInProgress = false;
       let mediaControlError = null;
       let mediaControlErrorSessionId = null;
@@ -1341,8 +1344,73 @@
         const label = `Раскладка клавиатуры: ${layout}`;
         keyboardLayout.textContent = shortCode;
         keyboardLayout.dataset.state = 'on';
-        keyboardLayout.title = label;
+        keyboardLayout.title = `${label}. Нажмите, чтобы переключить.`;
         keyboardLayout.setAttribute('aria-label', label);
+      }
+
+      let keyboardLayoutHelperPromise = null;
+
+      function getKeyboardLayoutHelper() {
+        if (!keyboardLayoutHelperPromise) {
+          keyboardLayoutHelperPromise = (async () => {
+            const result = await zebar.shellExec('powershell.exe', [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\keyboard-layout.ps1') -Mode start`,
+            ]);
+            if (result.code !== 0) {
+              throw new Error(
+                result.stderr || `PowerShell exited with code ${result.code}`,
+              );
+            }
+
+            const helper = JSON.parse(result.stdout.trim());
+            if (
+              typeof helper.url !== 'string' ||
+              typeof helper.token !== 'string'
+            ) {
+              throw new Error('Keyboard helper returned invalid connection details.');
+            }
+            return helper;
+          })().catch(error => {
+            keyboardLayoutHelperPromise = null;
+            throw error;
+          });
+        }
+
+        return keyboardLayoutHelperPromise;
+      }
+
+      async function switchKeyboardLayout() {
+        if (isKeyboardLayoutSwitchInProgress) return;
+
+        isKeyboardLayoutSwitchInProgress = true;
+        keyboardLayout.disabled = true;
+        try {
+          const helper = await getKeyboardLayoutHelper();
+          const response = await fetch(`${helper.url}/switch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: helper.token,
+          });
+          if (!response.ok) {
+            throw new Error(`Keyboard helper returned HTTP ${response.status}`);
+          }
+
+          const result = await response.json();
+          if (!result.switched) {
+            throw new Error(
+              result.reason || 'Keyboard layout switch was not accepted',
+            );
+          }
+        } catch (error) {
+          console.error('Failed to switch keyboard layout:', error);
+        } finally {
+          isKeyboardLayoutSwitchInProgress = false;
+          keyboardLayout.disabled = false;
+          renderKeyboardLayout();
+        }
       }
 
       function render() {
@@ -1634,6 +1702,28 @@
       });
 
       trayBluetooth.addEventListener('click', toggleBluetoothMenu);
+      keyboardLayout.addEventListener('click', switchKeyboardLayout);
+
+      window.addEventListener(
+        'pagehide',
+        () => {
+          if (!keyboardLayoutHelperPromise) return;
+
+          keyboardLayoutHelperPromise
+            .then(helper =>
+              fetch(`${helper.url}/shutdown`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: helper.token,
+                keepalive: true,
+              }),
+            )
+            .catch(error => {
+              console.error('Failed to stop keyboard helper:', error);
+            });
+        },
+        { once: true },
+      );
 
       settingsChannel.addEventListener('message', event => {
         const data = event.data;
@@ -1667,6 +1757,31 @@
         }
       });
 
+      async function disableBarActivation() {
+        const widgetName = window.__ZEBAR_STATE?.name;
+        const titleSuffix = widgetName ? ` / ${widgetName}` : ' / Canopy Bar';
+
+        try {
+          const result = await zebar.shellExec(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `& (Join-Path $env:USERPROFILE '.glzr\\zebar\\Canopy\\bar-window.ps1') -Mode no-activate`,
+            ],
+            { env: { CANOPY_BAR_TITLE_SUFFIX: titleSuffix } },
+          );
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr || `PowerShell exited with code ${result.code}`,
+            );
+          }
+        } catch (error) {
+          console.error('Failed to disable bar activation:', error);
+        }
+      }
+
       providers.onOutput(render);
       providers.onError(() => {
         renderTray(providers.outputMap);
@@ -1674,6 +1789,10 @@
       });
       render();
       applySettings();
+      disableBarActivation();
+      getKeyboardLayoutHelper().catch(error => {
+        console.error('Failed to start keyboard helper:', error);
+      });
     </script>
   </body>
 </html>
