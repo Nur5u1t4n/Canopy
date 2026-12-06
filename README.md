@@ -28,13 +28,16 @@ GUI, select **My widgets**, then start **Canopy Bar** and optionally enable
 
 Canopy does not register any keyboard shortcuts. The home menu, calendar,
 settings, power menu, and Bluetooth menu open from their buttons on the bar.
-The bar starts each popup once and keeps it warm, so opening it never rebuilds
-the window.
+The bar itself never takes focus, so clicking its buttons leaves the active
+application and its input language untouched. The bar starts each popup once
+and keeps it warm, so opening it never rebuilds the window.
 
 The workspace buttons require GlazeWM to be running with its Zebar provider
 available. CPU, memory, and clock are provided by Zebar.
 Media controls use Zebar's Windows media provider and do not require additional
 shell-command permissions. Available controls depend on the active media session.
+Clicking the keyboard-layout badge switches the active window to the next
+installed layout through a local helper that runs while the Canopy Bar is open.
 
 The power menu uses Zebar's per-widget shell-command permissions to run a
 fixed allowlist of Windows actions. Restart, shutdown, hibernate, and sign-out
@@ -161,7 +164,8 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] Media artwork is displayed when available from the Zebar media provider.
 - [ ] Previous, play/pause, and next work when supported by the media session.
 - [ ] Integrated and discrete GPU usage appear separately and match their adapter names.
-- [ ] The keyboard-layout badge shows the active layout (`EN`, `RU`, …) and updates when the Windows input language changes.
+- [ ] The keyboard-layout badge shows the active layout (`EN`, `RU`, …) and updates when the Windows input language changes; clicking it switches the active window to the next installed layout.
+- [ ] Clicking any bar button does not move focus away from the active application.
 - [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
 - [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
 - [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.

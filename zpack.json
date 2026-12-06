@@ -38,6 +38,14 @@
           {
             "program": "powershell.exe",
             "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bluetooth\\.ps1'\\) -Mode (state|toggle)$"
+          },
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\keyboard-layout\\.ps1'\\) -Mode start$"
+          },
+          {
+            "program": "powershell.exe",
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\bar-window\\.ps1'\\) -Mode no-activate$"
           }
         ]
       },
