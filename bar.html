@@ -701,7 +701,7 @@
                 });
             }
             await gpuTooltipStartPromise;
-            if (hoveredGpuType !== gpuType) return;
+            if (!settings.widgets.gpuTooltip.enabled || hoveredGpuType !== gpuType) return;
             shown = await showExistingGpuTooltip(details);
           }
           if (shown !== true) {
@@ -1052,8 +1052,18 @@
       async function ensureVolumeOsd(details) {
         if (!settings.widgets.volumeOsd.enabled) return false;
         let shown = await requestVolumeOsd('show', details);
+        if (!settings.widgets.volumeOsd.enabled) {
+          volumeOsdChannel.postMessage({ type: 'hide' });
+          volumeOsdReady = false;
+          return false;
+        }
         if (shown === null) {
           await startVolumeOsd();
+          if (!settings.widgets.volumeOsd.enabled) {
+            volumeOsdChannel.postMessage({ type: 'hide' });
+            volumeOsdReady = false;
+            return false;
+          }
           if (volumeOsdStarted) {
             shown = await requestVolumeOsd('show', details);
           }
