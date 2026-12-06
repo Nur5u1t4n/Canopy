@@ -16,6 +16,7 @@ let showTimeoutId = null;
 let hideTimeoutId = null;
 let startPromise = null;
 let requestId = 0;
+let activeRequestId = null;
 
 function clearShowTimeout() {
   if (showTimeoutId !== null) {
@@ -104,8 +105,11 @@ async function showTooltip(target, pointerEvent) {
   const message = target.dataset.tooltip?.trim();
   if (!message) return;
 
+  if (activeTarget !== target) return;
+
   const position = getPosition(target, pointerEvent);
   const id = `${Date.now()}-${++requestId}`;
+  activeRequestId = id;
   const payload = {
     type: 'show',
     requestId: id,
@@ -114,14 +118,22 @@ async function showTooltip(target, pointerEvent) {
   };
 
   let shown = await sendMessageAndWait(payload, 'show-ack');
+  if (activeTarget !== target) return;
+
   if (shown === null) {
     try {
       await ensureTooltipWidget();
+      if (activeTarget !== target) return;
       shown = await sendMessageAndWait(payload, 'show-ack', 500);
     } catch (error) {
       console.error('Failed to start Canopy Tooltip:', error);
       return;
     }
+  }
+
+  if (activeTarget !== target) {
+    channel.postMessage({ type: 'hide', requestId: id });
+    return;
   }
 
   if (shown !== true) {
@@ -135,7 +147,9 @@ function scheduleHide() {
   hideTimeoutId = setTimeout(() => {
     hideTimeoutId = null;
     activeTarget = null;
-    channel.postMessage({ type: 'hide' });
+    const id = activeRequestId;
+    activeRequestId = null;
+    channel.postMessage({ type: 'hide', requestId: id });
   }, HIDE_DELAY_MS);
 }
 
@@ -144,6 +158,10 @@ function scheduleShow(target, pointerEvent, delay = SHOW_DELAY_MS) {
   clearHideTimeout();
 
   if (activeTarget === target && showTimeoutId === null) return;
+  if (activeTarget !== null && activeTarget !== target && activeRequestId !== null) {
+    channel.postMessage({ type: 'hide', requestId: activeRequestId });
+    activeRequestId = null;
+  }
   activeTarget = target;
 
   showTimeoutId = setTimeout(() => {
