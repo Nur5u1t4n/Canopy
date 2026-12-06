@@ -375,6 +375,14 @@
         cpu: { enabled: true },
         memory: { enabled: true },
         media: { enabled: true },
+        widgets: {
+          homeMenu: { enabled: true },
+          calendar: { enabled: true },
+          gpuTooltip: { enabled: true },
+          volumeOsd: { enabled: true },
+          bluetoothMenu: { enabled: true },
+          powerMenu: { enabled: true },
+        },
       };
       let settings = loadSettings();
       const gpuTooltipAckTimeoutMs = 150;
@@ -451,6 +459,7 @@
         const cpu = section('cpu');
         const memory = section('memory');
         const media = section('media');
+        const widgets = section('widgets');
 
         return {
           gpu: {
@@ -482,6 +491,12 @@
           media: {
             enabled: pickEnabled(media.enabled, DEFAULT_SETTINGS.media.enabled),
           },
+          widgets: Object.fromEntries(
+            Object.entries(DEFAULT_SETTINGS.widgets).map(([name, defaults]) => {
+              const widget = widgets[name] && typeof widgets[name] === 'object' ? widgets[name] : {};
+              return [name, { enabled: pickEnabled(widget.enabled, defaults.enabled) }];
+            }),
+          ),
         };
       }
 
@@ -530,6 +545,23 @@
       }
 
       function applySettings() {
+        homeMenuToggle.hidden = !settings.widgets.homeMenu.enabled;
+        calendarToggle.hidden = !settings.widgets.calendar.enabled;
+        powerMenuToggle.hidden = !settings.widgets.powerMenu.enabled;
+        if (!settings.widgets.gpuTooltip.enabled) {
+          clearGpuTooltipHideTimeout();
+          hoveredGpuType = null;
+          gpuTooltipChannel.postMessage({ type: 'hide' });
+        }
+        if (!settings.widgets.volumeOsd.enabled) {
+          clearVolumeOsdHideTimeout();
+          pendingVolumeOsdState = null;
+          volumeOsdReady = false;
+          volumeOsdChannel.postMessage({ type: 'hide' });
+        }
+        if (!settings.widgets.bluetoothMenu.enabled) {
+          bluetoothChannel.postMessage({ type: 'hide' });
+        }
         cpuMetric.hidden = !settings.cpu.enabled;
         memoryMetric.hidden = !settings.memory.enabled;
         keyboardLayout.hidden = !settings.keyboard.enabled;
@@ -643,7 +675,7 @@
       }
 
       async function showGpuTooltip(gpuType) {
-        if (!settings.gpu.enabled) return;
+        if (!settings.gpu.enabled || !settings.widgets.gpuTooltip.enabled) return;
         const adapter = gpuAdapters?.[gpuType];
         if (!adapter) return;
 
@@ -996,6 +1028,7 @@
       }
 
       async function startVolumeOsd() {
+        if (!settings.widgets.volumeOsd.enabled) return false;
         if (volumeOsdStarted) return true;
 
         if (volumeOsdStartPromise === null) {
@@ -1017,6 +1050,7 @@
       }
 
       async function ensureVolumeOsd(details) {
+        if (!settings.widgets.volumeOsd.enabled) return false;
         let shown = await requestVolumeOsd('show', details);
         if (shown === null) {
           await startVolumeOsd();
@@ -1030,6 +1064,7 @@
       }
 
       function updateVolumeOsd(details) {
+        if (!settings.widgets.volumeOsd.enabled) return;
         pendingVolumeOsdState = details;
 
         if (volumeOsdReady) {
@@ -1059,6 +1094,7 @@
       }
 
       async function warmVolumeOsd() {
+        if (!settings.widgets.volumeOsd.enabled) return;
         if (volumeOsdReady || volumeOsdShowPromise !== null) return;
         if (volumeOsdStartPromise !== null) return;
 
@@ -1263,6 +1299,7 @@
       }
 
       async function toggleBluetoothMenu() {
+        if (!settings.widgets.bluetoothMenu.enabled) return;
         await toggleMenu(
           trayBluetooth,
           bluetoothChannel,
