@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="canopy-tooltip-page">
+    <main id="canopy-tooltip" class="canopy-tooltip" role="tooltip"></main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+      import { LogicalPosition } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
+
+      const channel = new BroadcastChannel('canopy-tooltip');
+      const tooltip = document.querySelector('#canopy-tooltip');
+      const widgetWindow = zebar.currentWidget().window.tauri;
+      let isVisible = false;
+
+      async function hideTooltip() {
+        if (!isVisible) return;
+        try {
+          await widgetWindow.hide();
+          isVisible = false;
+        } catch (error) {
+          console.error('Failed to hide Canopy Tooltip:', error);
+        }
+      }
+
+      async function showTooltip(message) {
+        try {
+          tooltip.textContent = message.text;
+          await widgetWindow.setPosition(
+            new LogicalPosition(message.x, message.y),
+          );
+          await widgetWindow.show();
+          isVisible = true;
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: true,
+          });
+        } catch (error) {
+          console.error('Failed to show Canopy Tooltip:', error);
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: false,
+          });
+        }
+      }
+
+      await hideTooltip();
+
+      channel.addEventListener('message', event => {
+        if (event.data?.type === 'show') {
+          showTooltip(event.data);
+        } else if (event.data?.type === 'hide') {
+          hideTooltip();
+        }
+      });
+    </script>
+  </body>
+</html>
