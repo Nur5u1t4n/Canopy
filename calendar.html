@@ -127,7 +127,9 @@
       }
 
       channel.addEventListener('message', event => {
-        if (event.data?.type === 'cancel-blur-close') {
+        if (event.data?.type === 'hide') {
+          setMenuVisibility(false);
+        } else if (event.data?.type === 'cancel-blur-close') {
           if (blurCloseTimeoutId !== null) {
             clearTimeout(blurCloseTimeoutId);
             blurCloseTimeoutId = null;
