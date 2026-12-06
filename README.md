@@ -1,5 +1,7 @@
 # Canopy
 
+**[Русская версия документации](README.ru.md)**
+
 > **Project status: FROZEN — no further development is currently planned.**
 >
 > Canopy is preserved as a record of an experimental Windows desktop panel built with Zebar and GlazeWM. The project is not actively maintained. No new features, compatibility updates, bug fixes, or support are planned. The repository is kept for reference; use it at your own risk.
