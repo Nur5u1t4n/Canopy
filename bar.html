@@ -367,6 +367,7 @@
       const BLUETOOTH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000, 60000];
       const MIN_REFRESH_INTERVAL_MS = 500;
       const MAX_REFRESH_INTERVAL_MS = 60000;
+      const WORKSPACE_VISIBLE_COUNT = 4;
       const DEFAULT_SETTINGS = {
         gpu: { enabled: true, refreshIntervalMs: 3000 },
         bluetooth: { enabled: true, refreshIntervalMs: 5000 },
@@ -383,7 +384,6 @@
           powerMenu: { enabled: true },
         },
         homeMenu: { folders: [{"id":"home","label":"Домашняя папка","path":"shell:UsersFilesFolder","icon":"home","enabled":true,"custom":false},{"id":"documents","label":"Документы","path":"shell:Personal","icon":"document","enabled":true,"custom":false},{"id":"downloads","label":"Загрузки","path":"shell:Downloads","icon":"download","enabled":true,"custom":false},{"id":"pictures","label":"Изображения","path":"shell:My Pictures","icon":"image","enabled":true,"custom":false},{"id":"music","label":"Музыка","path":"shell:My Music","icon":"music","enabled":true,"custom":false},{"id":"videos","label":"Видео","path":"shell:My Video","icon":"video","enabled":true,"custom":false}] },
-        workspaces: { visibleCount: 4 },
       };
       let settings = loadSettings();
       const gpuTooltipAckTimeoutMs = 150;
@@ -462,7 +462,6 @@
         const media = section('media');
         const widgets = section('widgets');
         const homeMenu = section('homeMenu');
-        const workspaces = section('workspaces');
         const folderSource = Array.isArray(homeMenu.folders) ? homeMenu.folders : DEFAULT_SETTINGS.homeMenu.folders;
         const folders = folderSource
           .filter(folder => folder && typeof folder === 'object')
@@ -508,9 +507,6 @@
             enabled: pickEnabled(media.enabled, DEFAULT_SETTINGS.media.enabled),
           },
           homeMenu: { folders },
-          workspaces: {
-            visibleCount: Math.min(7, Math.max(1, Math.round(Number(workspaces.visibleCount) || DEFAULT_SETTINGS.workspaces.visibleCount))),
-          },
           widgets: Object.fromEntries(
             Object.entries(DEFAULT_SETTINGS.widgets).map(([name, defaults]) => {
               const widget = widgets[name] && typeof widgets[name] === 'object' ? widgets[name] : {};
@@ -1489,7 +1485,7 @@
       function renderWorkspaces(workspaces) {
         workspaceList.replaceChildren();
         const ordered = [...workspaces];
-        const visible = ordered.slice(0, settings.workspaces.visibleCount);
+        const visible = ordered.slice(0, WORKSPACE_VISIBLE_COUNT);
         const focused = ordered.find(workspace => workspace.hasFocus);
         if (focused && !visible.includes(focused) && visible.length) {
           visible[visible.length - 1] = focused;
