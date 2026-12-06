@@ -15,13 +15,11 @@
       const channel = new BroadcastChannel('canopy-tooltip');
       const tooltip = document.querySelector('#canopy-tooltip');
       const widgetWindow = zebar.currentWidget().window.tauri;
-      let isVisible = false;
       let activeRequestId = null;
 
       async function hideTooltip() {
         try {
           await widgetWindow.hide();
-          isVisible = false;
         } catch (error) {
           console.error('Failed to hide Canopy Tooltip:', error);
         }
@@ -38,10 +36,8 @@
           await widgetWindow.show();
           if (activeRequestId !== message.requestId) {
             await widgetWindow.hide();
-            isVisible = false;
             return;
           }
-          isVisible = true;
           channel.postMessage({
             type: 'show-ack',
             requestId: message.requestId,
