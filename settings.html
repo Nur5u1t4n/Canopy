@@ -89,7 +89,7 @@
             </div>
             <div class="settings-section">
               <div class="settings-section-title">Папки Home Menu</div>
-              <p class="settings-home-folders-hint">Выберите стандартные папки или добавьте собственные каталоги Windows.</p>
+              <p id="settings-home-folders-hint" class="settings-home-folders-hint">Выберите стандартные папки или добавьте собственные каталоги Windows. Максимум — 12 папок.</p>
               <div id="settings-home-folders" class="settings-home-folders"></div>
               <div class="settings-home-folder-add">
                 <input id="settings-home-folder-label" class="settings-text-input" type="text" maxlength="48" placeholder="Название папки" aria-label="Название папки" />
@@ -199,7 +199,9 @@
         powerMenu: document.querySelector('#settings-widget-power-menu'),
       };
       const workspaceCount = document.querySelector('#settings-workspaces-count');
+      const MAX_HOME_FOLDERS = 12;
       const homeFoldersContainer = document.querySelector('#settings-home-folders');
+      const homeFoldersHint = document.querySelector('#settings-home-folders-hint');
       const homeFolderLabelInput = document.querySelector('#settings-home-folder-label');
       const homeFolderPathInput = document.querySelector('#settings-home-folder-path');
       const addHomeFolderButton = document.querySelector('#settings-home-folder-add');
@@ -312,6 +314,7 @@
           }
           homeFoldersContainer.append(row);
         }
+        homeFoldersHint.textContent = `Папки Home Menu: ${settings.homeMenu.folders.length}/${MAX_HOME_FOLDERS}. Можно скрывать стандартные и добавлять собственные каталоги Windows.`;
       }
 
       function collectSettings() {
@@ -439,8 +442,8 @@
           flashStatus('Эта папка уже добавлена', true);
           return;
         }
-        if (settings.homeMenu.folders.length >= 30) {
-          flashStatus('Максимум 30 папок', true);
+        if (settings.homeMenu.folders.length >= MAX_HOME_FOLDERS) {
+          flashStatus(`Максимум ${MAX_HOME_FOLDERS} папок`, true);
           return;
         }
         settings.homeMenu.folders.push({
@@ -469,8 +472,11 @@
           }
           if (data.settings) {
             settings = data.settings;
+            const foldersWereTrimmed = settings.homeMenu.folders.length > MAX_HOME_FOLDERS;
+            if (foldersWereTrimmed) settings.homeMenu.folders = settings.homeMenu.folders.slice(0, MAX_HOME_FOLDERS);
             render();
-            setStatus('');
+            if (foldersWereTrimmed) sendUpdate();
+            else setStatus('');
           }
         } else if (data.type === 'settings-applied') {
           if (data.options) {
