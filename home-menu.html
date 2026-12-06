@@ -32,6 +32,11 @@
       let isResizingMenu = false;
       let blurCloseTimeoutId = null;
       let isMenuVisible = true;
+      let focusPollIntervalId = null;
+      let isFocusCheckInProgress = false;
+      let menuShownAt = Date.now();
+      const FOCUS_CHECK_INTERVAL = 250;
+      const FOCUS_GRACE_PERIOD = 500;
       let folders = [];
       let userDisplayName = '';
 
@@ -121,11 +126,11 @@
 
       async function setMenuVisibility(visible) {
         try {
-          const widgetWindow = menuWindow;
           if (visible) {
-            await widgetWindow.show();
+            await menuWindow.show();
+            menuShownAt = Date.now();
           } else {
-            await widgetWindow.hide();
+            await menuWindow.hide();
           }
           isMenuVisible = visible;
           menuStatus.textContent = '';
@@ -212,8 +217,16 @@
         cancelBlurClose();
         blurCloseTimeoutId = setTimeout(async () => {
           blurCloseTimeoutId = null;
-          if (isMenuVisible) await setMenuVisibility(false);
-        }, 120);
+          if (!isMenuVisible || Date.now() - menuShownAt < FOCUS_GRACE_PERIOD) return;
+
+          try {
+            if (!(await menuWindow.isFocused())) {
+              await setMenuVisibility(false);
+            }
+          } catch (error) {
+            console.error('Failed to check Home Menu focus:', error);
+          }
+        }, 150);
       }
 
       menuWindow.onFocusChanged(({ payload: focused }) => {
@@ -225,6 +238,26 @@
       }).catch(error => {
         console.error('Failed to subscribe to Home Menu focus changes:', error);
       });
+
+      // The native focus event is not consistently delivered in every window transition.
+      // Polling is a fallback; it runs only while the menu is visible.
+      focusPollIntervalId = setInterval(async () => {
+        if (!isMenuVisible || isFocusCheckInProgress) return;
+        if (Date.now() - menuShownAt < FOCUS_GRACE_PERIOD) return;
+
+        isFocusCheckInProgress = true;
+        try {
+          if (await menuWindow.isFocused()) {
+            cancelBlurClose();
+          } else {
+            scheduleBlurClose();
+          }
+        } catch (error) {
+          console.error('Failed to poll Home Menu focus:', error);
+        } finally {
+          isFocusCheckInProgress = false;
+        }
+      }, FOCUS_CHECK_INTERVAL);
 
       homeMenuChannel.postMessage({ type: 'request-home-menu-settings' });
       loadHomeFolderName();
