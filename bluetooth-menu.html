@@ -318,7 +318,9 @@
       bluetoothSettings.addEventListener('click', () => openBluetoothSettings());
 
       bluetoothChannel.addEventListener('message', event => {
-        if (event.data?.type === 'cancel-blur-close') {
+        if (event.data?.type === 'hide') {
+          setMenuVisibility(false);
+        } else if (event.data?.type === 'cancel-blur-close') {
           cancelBlurClose();
         } else if (event.data?.type === 'toggle') {
           const requestId = event.data.requestId;
