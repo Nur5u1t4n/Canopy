@@ -4,128 +4,128 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./styles.css" />
+    <title>Canopy Settings</title>
   </head>
   <body class="settings-page">
     <main class="settings" role="dialog" aria-label="Настройки Canopy">
       <header class="settings-header">
-        <strong>Настройки</strong>
-        <span
-          id="settings-status"
-          class="settings-status"
-          role="status"
-          aria-live="polite"
-        ></span>
+        <div class="settings-heading">
+          <span class="settings-eyebrow">CANOPY CONTROL CENTER</span>
+          <strong>Настройки</strong>
+        </div>
+        <span id="settings-status" class="settings-status" role="status" aria-live="polite"></span>
       </header>
 
-      <section class="settings-section" aria-label="Метрики">
-        <div class="settings-section-title">Метрики</div>
-        <label class="settings-row" for="settings-gpu-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">GPU</span>
-            <span class="settings-row-hint"
-              >Встроенная и дискретная видеокарты</span
-            >
-          </span>
-          <input
-            id="settings-gpu-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-        <label class="settings-row" for="settings-gpu-interval">
-          <span class="settings-row-label">
-            <span class="settings-row-title">Интервал GPU</span>
-            <span class="settings-row-hint">Реже — меньше нагрузка</span>
-          </span>
-          <select id="settings-gpu-interval" class="settings-select"></select>
-        </label>
-        <label class="settings-row" for="settings-cpu-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">ЦП</span>
-          </span>
-          <input
-            id="settings-cpu-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-        <label class="settings-row" for="settings-memory-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">ОЗУ</span>
-          </span>
-          <input
-            id="settings-memory-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-      </section>
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Разделы настроек" role="tablist" aria-orientation="vertical">
+          <button class="settings-nav-item is-active" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general">
+            <span class="settings-nav-icon" aria-hidden="true">⌂</span><span>Общие</span>
+          </button>
+          <button class="settings-nav-item" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-modules" data-settings-tab="modules">
+            <span class="settings-nav-icon" aria-hidden="true">▦</span><span>Модули</span>
+          </button>
+          <button class="settings-nav-item" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-appearance" data-settings-tab="appearance">
+            <span class="settings-nav-icon" aria-hidden="true">◐</span><span>Внешний вид</span>
+          </button>
+          <button class="settings-nav-item" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-performance" data-settings-tab="performance">
+            <span class="settings-nav-icon" aria-hidden="true">⌁</span><span>Производительность</span>
+          </button>
+          <button class="settings-nav-item" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-about" data-settings-tab="about">
+            <span class="settings-nav-icon" aria-hidden="true">ⓘ</span><span>О Canopy</span>
+          </button>
+          <div class="settings-nav-bottom">
+            <span class="settings-version">CANOPY <span>0.0.1</span></span>
+          </div>
+        </nav>
 
-      <section class="settings-section" aria-label="Элементы бара">
-        <div class="settings-section-title">Элементы бара</div>
-        <label class="settings-row" for="settings-keyboard-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">Раскладка клавиатуры</span>
-            <span class="settings-row-hint">Бейдж EN / RU</span>
-          </span>
-          <input
-            id="settings-keyboard-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-        <label class="settings-row" for="settings-media-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">Медиаплеер</span>
-            <span class="settings-row-hint">Трек и кнопки управления</span>
-          </span>
-          <input
-            id="settings-media-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-      </section>
+        <div class="settings-content">
+          <section class="settings-panel is-active" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general" data-settings-panel="general">
+            <div class="settings-page-title">
+              <h1>Общие</h1>
+              <p>Основные параметры и состояние Canopy.</p>
+            </div>
+            <div class="settings-info-card">
+              <span class="settings-info-mark" aria-hidden="true">●</span>
+              <div><strong>Canopy работает</strong><span>Настройки применяются автоматически и сохраняются панелью.</span></div>
+            </div>
+            <div class="settings-subsection">
+              <div class="settings-section-title">Управление</div>
+              <div class="settings-action-row">
+                <div class="settings-row-label"><span class="settings-row-title">Сбросить настройки</span><span class="settings-row-hint">Вернуть исходные значения всех параметров.</span></div>
+                <button id="settings-reset" class="settings-reset" type="button">Сбросить</button>
+              </div>
+            </div>
+            <div class="settings-note">Изменения параметров модулей применяются сразу.</div>
+          </section>
 
-      <section class="settings-section" aria-label="Bluetooth">
-        <div class="settings-section-title">Bluetooth</div>
-        <label class="settings-row" for="settings-bluetooth-enabled">
-          <span class="settings-row-label">
-            <span class="settings-row-title">Индикатор Bluetooth</span>
-            <span class="settings-row-hint"
-              >Иконка и меню устройств</span
-            >
-          </span>
-          <input
-            id="settings-bluetooth-enabled"
-            class="settings-switch"
-            type="checkbox"
-            role="switch"
-          />
-        </label>
-        <label class="settings-row" for="settings-bluetooth-interval">
-          <span class="settings-row-label">
-            <span class="settings-row-title">Интервал Bluetooth</span>
-            <span class="settings-row-hint">Опрос состояния адаптера</span>
-          </span>
-          <select
-            id="settings-bluetooth-interval"
-            class="settings-select"
-          ></select>
-        </label>
-      </section>
+          <section class="settings-panel" id="settings-panel-modules" role="tabpanel" aria-labelledby="settings-tab-modules" data-settings-panel="modules" hidden>
+            <div class="settings-page-title">
+              <h1>Модули</h1>
+              <p>Выберите элементы, которые должны отображаться на панели.</p>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Мониторинг системы</div>
+              <label class="settings-row" for="settings-cpu-enabled"><span class="settings-row-label"><span class="settings-row-title">Процессор</span><span class="settings-row-hint">Загрузка ЦП в панели</span></span><input id="settings-cpu-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-memory-enabled"><span class="settings-row-label"><span class="settings-row-title">Оперативная память</span><span class="settings-row-hint">Использование ОЗУ</span></span><input id="settings-memory-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-gpu-enabled"><span class="settings-row-label"><span class="settings-row-title">Видеокарта</span><span class="settings-row-hint">Встроенная и дискретная GPU</span></span><input id="settings-gpu-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Элементы панели</div>
+              <label class="settings-row" for="settings-keyboard-enabled"><span class="settings-row-label"><span class="settings-row-title">Раскладка клавиатуры</span><span class="settings-row-hint">Индикатор EN / RU</span></span><input id="settings-keyboard-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-media-enabled"><span class="settings-row-label"><span class="settings-row-title">Медиаплеер</span><span class="settings-row-hint">Текущий трек и управление</span></span><input id="settings-media-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Системные индикаторы</div>
+              <label class="settings-row" for="settings-bluetooth-enabled"><span class="settings-row-label"><span class="settings-row-title">Bluetooth</span><span class="settings-row-hint">Состояние адаптера и меню устройств</span></span><input id="settings-bluetooth-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
+            </div>
+          </section>
 
-      <footer class="settings-footer">
-        <button id="settings-reset" class="settings-reset" type="button">
-          Сбросить
-        </button>
-        <span class="settings-footer-note">Применяется сразу</span>
-      </footer>
+          <section class="settings-panel" id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" data-settings-panel="appearance" hidden>
+            <div class="settings-page-title"><h1>Внешний вид</h1><p>Текущая визуальная система Canopy.</p></div>
+            <div class="settings-section">
+              <div class="settings-section-title">Активная тема</div>
+              <div class="settings-theme-card">
+                <div class="settings-theme-preview"><span></span><span></span><span></span><i></i></div>
+                <div class="settings-theme-copy"><strong>Everforest Dark</strong><span>Тёплая тёмная палитра с зелёными акцентами</span><em>Текущая тема</em></div>
+              </div>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Цветовая палитра</div>
+              <div class="settings-swatches" aria-label="Цвета текущей темы">
+                <span title="Фон" style="--swatch:#2d353b"></span><span title="Поверхность" style="--swatch:#343f44"></span><span title="Зелёный" style="--swatch:#a7c080"></span><span title="Аква" style="--swatch:#83c092"></span><span title="Жёлтый" style="--swatch:#dbbc7f"></span><span title="Красный" style="--swatch:#e67e80"></span>
+              </div>
+            </div>
+            <div class="settings-note">Настройка пользовательских тем и размеров панели пока не поддерживается.</div>
+          </section>
+
+          <section class="settings-panel" id="settings-panel-performance" role="tabpanel" aria-labelledby="settings-tab-performance" data-settings-panel="performance" hidden>
+            <div class="settings-page-title"><h1>Производительность</h1><p>Частота опроса влияет на актуальность данных и нагрузку.</p></div>
+            <div class="settings-section">
+              <div class="settings-section-title">Мониторинг GPU</div>
+              <label class="settings-row" for="settings-gpu-interval"><span class="settings-row-label"><span class="settings-row-title">Интервал обновления</span><span class="settings-row-hint">Чем больше интервал, тем ниже нагрузка</span></span><select id="settings-gpu-interval" class="settings-select"></select></label>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Bluetooth</div>
+              <label class="settings-row" for="settings-bluetooth-interval"><span class="settings-row-label"><span class="settings-row-title">Интервал опроса</span><span class="settings-row-hint">Проверка состояния адаптера</span></span><select id="settings-bluetooth-interval" class="settings-select"></select></label>
+            </div>
+            <div class="settings-note">Для CPU и ОЗУ отдельный интервал опроса сейчас не предусмотрен.</div>
+          </section>
+
+          <section class="settings-panel" id="settings-panel-about" role="tabpanel" aria-labelledby="settings-tab-about" data-settings-panel="about" hidden>
+            <div class="settings-page-title"><h1>О Canopy</h1><p>Лёгкая панель рабочего окружения для Windows.</p></div>
+            <div class="settings-about-card"><div class="settings-about-logo">C</div><div><strong>Canopy</strong><span>Everforest desktop panel</span><small>Версия 0.0.1</small></div></div>
+            <div class="settings-section">
+              <div class="settings-section-title">Проект</div>
+              <div class="settings-about-row"><span>Платформа</span><strong>Windows · Zebar 3</strong></div>
+              <div class="settings-about-row"><span>Окружение</span><strong>GlazeWM</strong></div>
+              <div class="settings-about-row"><span>Хранение настроек</span><strong>Локально</strong></div>
+            </div>
+            <a class="settings-project-link" href="https://github.com/Nur5u1t4n/Canopy" target="_blank" rel="noreferrer">Открыть репозиторий <span aria-hidden="true">↗</span></a>
+          </section>
+
+          <footer class="settings-footer"><span class="settings-footer-note">Изменения сохраняются автоматически</span><span class="settings-footer-brand">CANOPY</span></footer>
+        </div>
+      </div>
     </main>
 
     <script type="module">
@@ -397,6 +397,38 @@
       });
 
       window.addEventListener('focus', cancelBlurClose);
+
+
+      const settingsTabs = [...document.querySelectorAll('[data-settings-tab]')];
+      const settingsPanels = [...document.querySelectorAll('[data-settings-panel]')];
+
+      function activateSettingsTab(name) {
+        for (const tab of settingsTabs) {
+          const active = tab.dataset.settingsTab === name;
+          tab.classList.toggle('is-active', active);
+          tab.setAttribute('aria-selected', String(active));
+          tab.tabIndex = active ? 0 : -1;
+        }
+        for (const panel of settingsPanels) {
+          const active = panel.dataset.settingsPanel === name;
+          panel.classList.toggle('is-active', active);
+          panel.hidden = !active;
+        }
+      }
+
+      for (const [index, tab] of settingsTabs.entries()) {
+        tab.addEventListener('click', () => activateSettingsTab(tab.dataset.settingsTab));
+        tab.addEventListener('keydown', event => {
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const nextIndex = event.key === 'Home' ? 0
+            : event.key === 'End' ? settingsTabs.length - 1
+            : (index + (event.key === 'ArrowDown' ? 1 : -1) + settingsTabs.length) % settingsTabs.length;
+          settingsTabs[nextIndex].focus();
+          activateSettingsTab(settingsTabs[nextIndex].dataset.settingsTab);
+        });
+      }
+      activateSettingsTab('general');
 
       requestSettings();
     </script>
