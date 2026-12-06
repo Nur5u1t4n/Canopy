@@ -24,8 +24,8 @@ Keep Canopy focused on the panel and its integration with the desktop. Do not du
 
 ### 2. Built-in module settings
 
-- [ ] Add a Canopy Settings entry/button to the panel.
-- [ ] Create a Modules settings page with enable/disable toggles.
+- [x] Add a Canopy Settings entry/button to the panel.
+- [x] Create a Modules settings page with enable/disable toggles for currently supported controls (CPU, RAM, GPU, keyboard layout, media and Bluetooth).
 - [ ] Initially support toggling built-in modules:
   - [ ] Workspaces
   - [ ] Clock / Date
@@ -97,5 +97,9 @@ The Reminder MVP should remain local-only and should not include accounts, cloud
 
 ## Notes
 
+- Canopy Settings 2.0 now has General, Modules, Appearance, Performance and About sections. Appearance currently documents the active Everforest Dark palette; custom theme editing is not implemented yet.
+
 - Canopy is currently a Zebar widget pack; the modular architecture described here is a future direction, not an existing feature.
 - Prefer existing tools for general-purpose functions when they already meet the user's needs. Build a Canopy-specific plugin only when it adds meaningful integration or solves a clear gap.
+
+- [x] Add enable/disable controls for Home Menu, Calendar, GPU Tooltip, Volume OSD, Bluetooth Menu and Power Menu in Canopy Settings.

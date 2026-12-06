@@ -372,6 +372,8 @@ if ($picturePath) {
           reportMenuState(event.data.requestId);
         } else if (event.data?.type === 'cancel-blur-close') {
           cancelBlurClose();
+        } else if (event.data?.type === 'hide') {
+          setMenuVisibility(false);
         } else if (
           event.data?.type === 'set-visibility' &&
           typeof event.data.visible === 'boolean'
