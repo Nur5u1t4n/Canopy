@@ -16,6 +16,7 @@
       const tooltip = document.querySelector('#canopy-tooltip');
       const widgetWindow = zebar.currentWidget().window.tauri;
       let isVisible = false;
+      let activeRequestId = null;
 
       async function hideTooltip() {
         try {
@@ -27,12 +28,19 @@
       }
 
       async function showTooltip(message) {
+        activeRequestId = message.requestId;
         try {
           tooltip.textContent = message.text;
           await widgetWindow.setPosition(
             new LogicalPosition(message.x, message.y),
           );
+          if (activeRequestId !== message.requestId) return;
           await widgetWindow.show();
+          if (activeRequestId !== message.requestId) {
+            await widgetWindow.hide();
+            isVisible = false;
+            return;
+          }
           isVisible = true;
           channel.postMessage({
             type: 'show-ack',
@@ -54,7 +62,11 @@
       channel.addEventListener('message', event => {
         if (event.data?.type === 'show') {
           showTooltip(event.data);
-        } else if (event.data?.type === 'hide') {
+        } else if (
+          event.data?.type === 'hide' &&
+          (!event.data.requestId || event.data.requestId === activeRequestId)
+        ) {
+          activeRequestId = null;
           hideTooltip();
         }
       });
