@@ -23,7 +23,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -78,7 +79,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -137,7 +139,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -166,6 +169,45 @@
       ]
     },
     {
+      "name": "Canopy Tooltip",
+      "htmlPath": "./tooltip.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "Tooltip",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "300px",
+          "height": "48px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
       "name": "Volume OSD",
       "htmlPath": "./volume-osd.html",
       "zOrder": "top_most",
@@ -175,7 +217,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -213,7 +256,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -251,7 +295,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -302,7 +347,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
@@ -349,7 +395,8 @@
       "transparent": true,
       "includeFiles": [
         "*.html",
-        "*.css"
+        "*.css",
+        "*.js"
       ],
       "caching": {
         "defaultDuration": 604800,
