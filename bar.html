@@ -546,8 +546,10 @@
 
       function applySettings() {
         homeMenuToggle.hidden = !settings.widgets.homeMenu.enabled;
-        calendarToggle.setAttribute('aria-disabled', String(!settings.widgets.calendar.enabled));
-        calendarToggle.title = settings.widgets.calendar.enabled ? calendarToggle.dataset.defaultTitle : 'Календарь отключён';
+        calendarToggle.hidden = !settings.widgets.calendar.enabled;
+        calendarToggle.title = calendarToggle.hidden
+          ? 'Календарь отключён'
+          : calendarToggle.dataset.defaultTitle;
         powerMenuToggle.hidden = !settings.widgets.powerMenu.enabled;
         if (!settings.widgets.gpuTooltip.enabled) {
           clearGpuTooltipHideTimeout();
@@ -1702,15 +1704,16 @@
         runMediaCommand(() => providers.outputMap.media?.next()),
       );
 
-      homeMenuToggle.addEventListener('click', () =>
+      homeMenuToggle.addEventListener('click', () => {
+        if (!settings.widgets.homeMenu.enabled) return;
         toggleMenu(
           homeMenuToggle,
           homeMenuChannel,
           'Home Menu',
           'Home menu',
           'меню папок',
-        ),
-      );
+        );
+      });
       calendarToggle.addEventListener('click', () => {
         if (!settings.widgets.calendar.enabled) return;
         toggleMenu(
@@ -1721,15 +1724,16 @@
           'календарь',
         );
       });
-      powerMenuToggle.addEventListener('click', () =>
+      powerMenuToggle.addEventListener('click', () => {
+        if (!settings.widgets.powerMenu.enabled) return;
         toggleMenu(
           powerMenuToggle,
           powerMenuChannel,
           'Power Menu',
           'Power menu',
           'меню питания',
-        ),
-      );
+        );
+      });
       settingsToggle.addEventListener('click', () =>
         toggleMenu(
           settingsToggle,
