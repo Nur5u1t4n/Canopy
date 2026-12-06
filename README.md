@@ -10,7 +10,17 @@ The project reached a useful feature set, but repeated regressions between other
 
 ## Preview
 
-![Canopy desktop panel preview](resources/preview-image-1.png)
+![Canopy desktop panel preview](resources/screenshots/panel.png)
+
+More screenshots:
+
+| Home Menu | Calendar |
+| --- | --- |
+| ![Home Menu](resources/screenshots/home-menu.png) | ![Calendar](resources/screenshots/calendar.png) |
+
+| Power Menu | Settings |
+| --- | --- |
+| ![Power Menu](resources/screenshots/power-menu.png) | ![Settings](resources/screenshots/settings-menu.png) |
 
 ## Project status and support
 

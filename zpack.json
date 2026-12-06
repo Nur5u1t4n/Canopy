@@ -9,7 +9,11 @@
     "glazewm"
   ],
   "previewImages": [
-    "./resources/preview-image-1.png"
+    "./resources/screenshots/panel.png",
+    "./resources/screenshots/home-menu.png",
+    "./resources/screenshots/calendar.png",
+    "./resources/screenshots/power-menu.png",
+    "./resources/screenshots/settings-menu.png"
   ],
   "repositoryUrl": "https://github.com/Nur5u1t4n/Canopy",
   "widgets": [
