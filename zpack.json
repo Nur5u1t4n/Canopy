@@ -265,7 +265,7 @@
           },
           {
             "program": "explorer.exe",
-            "argsRegex": "^(shell:UsersFilesFolder|shell:Personal|shell:Downloads|shell:My Pictures|shell:My Music|shell:My Video)$"
+            "argsRegex": "^.+$"
           }
         ]
       },
@@ -276,7 +276,7 @@
           "offsetX": "0px",
           "offsetY": "44px",
           "width": "230px",
-          "height": "274px",
+          "height": "360px",
           "monitorSelection": {
             "type": "primary"
           },

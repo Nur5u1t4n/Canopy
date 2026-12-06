@@ -7,83 +7,7 @@
   </head>
   <body class="home-menu-page">
     <main class="home-menu" role="dialog" aria-label="Быстрый доступ к папкам">
-      <nav class="home-folder-list" aria-label="Папки пользователя">
-        <button
-          id="home-folder"
-          class="home-folder"
-          type="button"
-          data-folder="shell:UsersFilesFolder"
-          data-label="Домашняя папка"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m3 10 9-7 9 7" />
-            <path d="M5 9v12h14V9M9 21v-7h6v7" />
-          </svg>
-          <span id="home-folder-name">Домашняя папка</span>
-        </button>
-        <button
-          class="home-folder"
-          type="button"
-          data-folder="shell:Personal"
-          data-label="Документы"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 3h8l4 4v14H6z" />
-            <path d="M14 3v5h5M9 13h6M9 17h6" />
-          </svg>
-          <span>Документы</span>
-        </button>
-        <button
-          class="home-folder"
-          type="button"
-          data-folder="shell:Downloads"
-          data-label="Загрузки"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3v12m-5-5 5 5 5-5" />
-            <path d="M5 17v4h14v-4" />
-          </svg>
-          <span>Загрузки</span>
-        </button>
-        <button
-          class="home-folder"
-          type="button"
-          data-folder="shell:My Pictures"
-          data-label="Изображения"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <circle cx="8.5" cy="9" r="1.5" />
-            <path d="m21 15-5-5L5 20" />
-          </svg>
-          <span>Изображения</span>
-        </button>
-        <button
-          class="home-folder"
-          type="button"
-          data-folder="shell:My Music"
-          data-label="Музыка"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 18V5l12-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="18" cy="16" r="3" />
-          </svg>
-          <span>Музыка</span>
-        </button>
-        <button
-          class="home-folder"
-          type="button"
-          data-folder="shell:My Video"
-          data-label="Видео"
-        >
-          <svg class="home-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="m10 9 5 3-5 3z" />
-          </svg>
-          <span>Видео</span>
-        </button>
-      </nav>
+      <nav class="home-folder-list" aria-label="Папки пользователя"></nav>
       <p id="home-menu-status" class="home-menu-status" role="status" aria-live="polite"></p>
     </main>
 
@@ -92,10 +16,41 @@
 
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
       const menuStatus = document.querySelector('#home-menu-status');
-      const homeFolder = document.querySelector('#home-folder');
-      const homeFolderName = document.querySelector('#home-folder-name');
+      const folderList = document.querySelector('.home-folder-list');
       let blurCloseTimeoutId = null;
       let isMenuVisible = true;
+      let folders = [];
+      let userDisplayName = '';
+
+      const folderIcons = {
+        home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>',
+        document: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+        download: '<path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v4h14v-4"/>',
+        image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+        music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+        video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+        folder: '<path d="M3 6h7l2 2h9v11H3z"/><path d="M3 9h18"/>',
+      };
+
+      function renderFolders() {
+        folderList.replaceChildren();
+        for (const folder of folders.filter(item => item.enabled)) {
+          const button = document.createElement('button');
+          button.className = 'home-folder';
+          button.type = 'button';
+          button.dataset.folder = folder.path;
+          button.dataset.label = folder.id === 'home' && userDisplayName ? userDisplayName : folder.label;
+          const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          icon.setAttribute('class', 'home-folder-icon');
+          icon.setAttribute('viewBox', '0 0 24 24');
+          icon.setAttribute('aria-hidden', 'true');
+          icon.innerHTML = folderIcons[folder.icon] || folderIcons.folder;
+          const label = document.createElement('span');
+          label.textContent = button.dataset.label;
+          button.append(icon, label);
+          folderList.append(button);
+        }
+      }
 
       async function loadHomeFolderName() {
         try {
@@ -107,8 +62,8 @@
           const userName = identity.stdout.trim().split('\\').pop();
           if (!userName) throw new Error('Windows account name is empty');
 
-          homeFolderName.textContent = userName;
-          homeFolder.dataset.label = userName;
+          userDisplayName = userName;
+          renderFolders();
         } catch (error) {
           console.error('Failed to read the Windows account name:', error);
           menuStatus.textContent = 'Не удалось определить имя пользователя.';
@@ -163,7 +118,10 @@
       });
 
       homeMenuChannel.addEventListener('message', event => {
-        if (event.data?.type === 'hide') {
+        if (event.data?.type === 'home-menu-settings' && Array.isArray(event.data.folders)) {
+          folders = event.data.folders.filter(folder => folder && typeof folder.path === 'string' && typeof folder.label === 'string');
+          renderFolders();
+        } else if (event.data?.type === 'hide') {
           setMenuVisibility(false);
         } else if (event.data?.type === 'cancel-blur-close') {
           if (blurCloseTimeoutId !== null) {
@@ -211,6 +169,7 @@
         }
       });
 
+      homeMenuChannel.postMessage({ type: 'request-home-menu-settings' });
       loadHomeFolderName();
     </script>
   </body>

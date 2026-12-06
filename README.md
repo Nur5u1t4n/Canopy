@@ -9,12 +9,17 @@ account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
 actions. Media controls show the active track, artist, album, subtitle, album
 track position, and playback progress, provide previous, play/pause, and next
 actions for Windows media sessions, and show artwork when the Zebar media
-provider exposes it. The home menu on the left opens common user folders.
-Its home-folder shortcut is labelled with the current Windows login name.
+provider exposes it. The home menu on the left opens common user folders. Its folder list is
+customizable in Settings: standard folders can be hidden, and custom absolute
+Windows folder paths can be added. The home-folder shortcut is labelled with
+the current Windows login name. Workspace buttons can be limited to 1–7 visible
+items; the focused workspace remains visible even when it falls outside the
+configured first group.
 The Bluetooth tray icon on the right turns the radio on and off and opens a
 menu that lists the paired devices. The settings button opens a menu that
 toggles the layout badge, media controls, and CPU, memory, GPU, and Bluetooth
-tray items, and sets how often GPU and Bluetooth are polled.
+tray items, configures Home Menu folders and the visible workspace count, and
+sets how often GPU and Bluetooth are polled.
 The bar reserves the top edge so maximized windows do not cover it.
 The popup menus stay warm in the background and close when they lose focus,
 such as when you click the desktop or another application.
@@ -176,6 +181,9 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The battery icon shows the current charge percentage beside it.
 - [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
+- [ ] Home Menu settings can hide and restore standard folders, add a custom absolute Windows path, and remove a custom entry.
+- [ ] Home Menu folder settings persist after restarting Zebar.
+- [ ] The workspace count setting displays between one and seven workspaces, while keeping the focused workspace visible.
 - [ ] No Canopy keyboard shortcuts are registered; the popups open only from their bar buttons.
 - [ ] The left side of the bar shows only the home-menu button; there is no keyboard-reference button.
 - [ ] Maximized windows leave the Canopy Bar visible at the top edge.

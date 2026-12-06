@@ -37,7 +37,9 @@ Keep Canopy focused on the panel and its integration with the desktop. Do not du
   - [ ] Power Menu
   - [ ] Reminder (future plugin)
   - [ ] System Indicators (future plugin)
-- [ ] Hide disabled modules from the panel.
+- [x] Hide disabled modules from the panel.
+- [x] Add a configurable Home Menu folder list with custom Windows paths.
+- [x] Allow the visible workspace count to be configured from 1 to 7.
 - [ ] Persist settings across Zebar and Windows restarts.
 - [ ] Make sure disabled modules do not continue polling, running background processes or consuming unnecessary resources.
 
@@ -103,3 +105,11 @@ The Reminder MVP should remain local-only and should not include accounts, cloud
 - Prefer existing tools for general-purpose functions when they already meet the user's needs. Build a Canopy-specific plugin only when it adds meaningful integration or solves a clear gap.
 
 - [x] Add enable/disable controls for Home Menu, Calendar, GPU Tooltip, Volume OSD, Bluetooth Menu and Power Menu in Canopy Settings.
+
+
+## Recent implementation
+
+- [x] Add the project author to About.
+- [x] Replace the Home Menu ellipsis with a Canopy tree icon.
+- [x] Add standard-folder visibility controls and custom folder entries to Home Menu settings.
+- [x] Keep the focused workspace visible when the configured workspace count excludes it.
