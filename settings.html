@@ -84,10 +84,6 @@
               <label class="settings-row" for="settings-widget-power-menu"><span class="settings-row-label"><span class="settings-row-title">Power Menu</span><span class="settings-row-hint">Меню питания и системных действий</span></span><input id="settings-widget-power-menu" class="settings-switch" type="checkbox" role="switch" /></label>
             </div>
             <div class="settings-section">
-              <div class="settings-section-title">Рабочие пространства</div>
-              <label class="settings-row" for="settings-workspaces-count"><span class="settings-row-label"><span class="settings-row-title">Количество на панели</span><span class="settings-row-hint">Отображаемые рабочие пространства (1–7)</span></span><select id="settings-workspaces-count" class="settings-select"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
-            </div>
-            <div class="settings-section">
               <div class="settings-section-title">Папки Home Menu</div>
               <p id="settings-home-folders-hint" class="settings-home-folders-hint">Выберите стандартные папки или добавьте собственные каталоги Windows. Максимум — 12 папок.</p>
               <div id="settings-home-folders" class="settings-home-folders"></div>
@@ -173,7 +169,6 @@
           powerMenu: { enabled: true },
         },
         homeMenu: { folders: [{"id":"home","label":"Домашняя папка","path":"shell:UsersFilesFolder","icon":"home","enabled":true,"custom":false},{"id":"documents","label":"Документы","path":"shell:Personal","icon":"document","enabled":true,"custom":false},{"id":"downloads","label":"Загрузки","path":"shell:Downloads","icon":"download","enabled":true,"custom":false},{"id":"pictures","label":"Изображения","path":"shell:My Pictures","icon":"image","enabled":true,"custom":false},{"id":"music","label":"Музыка","path":"shell:My Music","icon":"music","enabled":true,"custom":false},{"id":"videos","label":"Видео","path":"shell:My Video","icon":"video","enabled":true,"custom":false}] },
-        workspaces: { visibleCount: 4 },
       };
 
       const gpuEnabled = document.querySelector('#settings-gpu-enabled');
@@ -198,7 +193,6 @@
         bluetoothMenu: document.querySelector('#settings-widget-bluetooth-menu'),
         powerMenu: document.querySelector('#settings-widget-power-menu'),
       };
-      const workspaceCount = document.querySelector('#settings-workspaces-count');
       const MAX_HOME_FOLDERS = 12;
       const homeFoldersContainer = document.querySelector('#settings-home-folders');
       const homeFoldersHint = document.querySelector('#settings-home-folders-hint');
@@ -272,7 +266,6 @@
           settings.bluetooth.refreshIntervalMs,
         );
         bluetoothInterval.disabled = !settings.bluetooth.enabled;
-        workspaceCount.value = String(settings.workspaces.visibleCount);
         renderHomeFolders();
       }
 
@@ -335,7 +328,6 @@
           memory: { enabled: memoryEnabled.checked },
           media: { enabled: mediaEnabled.checked },
           homeMenu: settings.homeMenu,
-          workspaces: { visibleCount: Number(workspaceCount.value) || 4 },
           widgets: Object.fromEntries(Object.entries(widgetControls).map(([name, control]) => [name, { enabled: control.checked }])),
         };
       }
@@ -426,7 +418,6 @@
         control.addEventListener('change', sendUpdate);
       }
       resetButton.addEventListener('click', resetSettings);
-      workspaceCount.addEventListener('change', sendUpdate);
       addHomeFolderButton.addEventListener('click', () => {
         const label = homeFolderLabelInput.value.trim();
         const path = homeFolderPathInput.value.trim();
