@@ -112,4 +112,5 @@ The Reminder MVP should remain local-only and should not include accounts, cloud
 - [x] Add the project author to About.
 - [x] Replace the Home Menu ellipsis with a Canopy tree icon.
 - [x] Add standard-folder visibility controls and custom folder entries to Home Menu settings.
+- [x] Limit the Home Menu folder list to 12 entries and show the current count in Settings.
 - [x] Keep the focused workspace visible when the configured workspace count excludes it.
