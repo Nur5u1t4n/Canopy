@@ -15,8 +15,10 @@
     <script type="module">
       import * as zebar from 'https://esm.sh/zebar@3.0';
       import { LogicalSize } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
+      import { getCurrentWindow } from 'https://esm.sh/@tauri-apps/api@2.0.2/window';
 
       const homeMenuChannel = new BroadcastChannel('canopy-home-menu');
+      const menuWindow = getCurrentWindow();
       const menuStatus = document.querySelector('#home-menu-status');
       const folderList = document.querySelector('.home-folder-list');
       const emptyState = document.querySelector('#home-menu-empty');
@@ -61,7 +63,7 @@
             while (pendingMenuHeight !== null) {
               const height = pendingMenuHeight;
               pendingMenuHeight = null;
-              await zebar.currentWidget().tauriWindow.setSize(
+              await menuWindow.setSize(
                 new LogicalSize(MENU_WIDTH, height),
               );
             }
@@ -119,7 +121,7 @@
 
       async function setMenuVisibility(visible) {
         try {
-          const widgetWindow = zebar.currentWidget().tauriWindow;
+          const widgetWindow = menuWindow;
           if (visible) {
             await widgetWindow.show();
           } else {
