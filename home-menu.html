@@ -69,7 +69,6 @@
             console.error('Failed to resize Home Menu:', error);
           } finally {
             isResizingMenu = false;
-            if (pendingMenuHeight !== null) resizeMenuToContent(enabledCount);
           }
         })();
       }
@@ -130,6 +129,7 @@
           menuStatus.textContent = '';
           menuStatus.title = '';
           menuStatus.classList.remove('home-menu-status-error');
+          resizeMenuToContent(folders.filter(folder => folder.enabled).length);
           return true;
         } catch (error) {
           console.error('Failed to change home menu visibility:', error);
@@ -144,6 +144,7 @@
         menuStatus.textContent = '';
         menuStatus.title = '';
         menuStatus.classList.remove('home-menu-status-error');
+        resizeMenuToContent(folders.filter(folder => folder.enabled).length);
 
         try {
           const result = await zebar.shellExec('explorer.exe', [path]);
