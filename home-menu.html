@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./tooltip.js"></script>
   </head>
   <body class="home-menu-page">
     <main class="home-menu" role="dialog" aria-label="Быстрый доступ к папкам">
@@ -75,13 +76,13 @@ if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
 
       function clearStatus() {
         statusElement.textContent = '';
-        statusElement.title = '';
+        statusElement.dataset.tooltip = '';
         statusElement.classList.remove('home-menu-status-error');
       }
 
       function showError(message, error) {
         statusElement.textContent = message;
-        statusElement.title = error ? String(error) : '';
+        statusElement.dataset.tooltip = error ? String(error) : '';
         statusElement.classList.add('home-menu-status-error');
         resizeMenuToContent();
       }
@@ -135,7 +136,7 @@ if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
           icon.setAttribute('aria-hidden', 'true');
           icon.innerHTML = folderIcons[folder.icon] || folderIcons.folder;
 
-          button.title = button.dataset.label;
+          button.dataset.tooltip = button.dataset.label;
           button.setAttribute('aria-label', button.dataset.label);
 
           const label = document.createElement('span');
