@@ -584,6 +584,7 @@
           startBluetoothPolling();
         } else {
           stopBluetoothPolling();
+          bluetoothChannel.postMessage({ type: 'hide' });
         }
 
         if (!settings.media.enabled && mediaProgressTimerId !== null) {
