@@ -75,6 +75,15 @@
               <label class="settings-row" for="settings-media-enabled"><span class="settings-row-label"><span class="settings-row-title">Медиаплеер</span><span class="settings-row-hint">Текущий трек и управление</span></span><input id="settings-media-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
             </div>
             <div class="settings-section">
+              <div class="settings-section-title">Окна и меню</div>
+              <label class="settings-row" for="settings-widget-home-menu"><span class="settings-row-label"><span class="settings-row-title">Home Menu</span><span class="settings-row-hint">Меню быстрого доступа к папкам</span></span><input id="settings-widget-home-menu" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-widget-calendar"><span class="settings-row-label"><span class="settings-row-title">Calendar</span><span class="settings-row-hint">Всплывающий календарь</span></span><input id="settings-widget-calendar" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-widget-gpu-tooltip"><span class="settings-row-label"><span class="settings-row-title">GPU Tooltip</span><span class="settings-row-hint">Подсказка с подробностями видеокарты</span></span><input id="settings-widget-gpu-tooltip" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-widget-volume-osd"><span class="settings-row-label"><span class="settings-row-title">Volume OSD</span><span class="settings-row-hint">Экранный индикатор громкости</span></span><input id="settings-widget-volume-osd" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-widget-bluetooth-menu"><span class="settings-row-label"><span class="settings-row-title">Bluetooth Menu</span><span class="settings-row-hint">Окно управления Bluetooth-устройствами</span></span><input id="settings-widget-bluetooth-menu" class="settings-switch" type="checkbox" role="switch" /></label>
+              <label class="settings-row" for="settings-widget-power-menu"><span class="settings-row-label"><span class="settings-row-title">Power Menu</span><span class="settings-row-hint">Меню питания и системных действий</span></span><input id="settings-widget-power-menu" class="settings-switch" type="checkbox" role="switch" /></label>
+            </div>
+            <div class="settings-section">
               <div class="settings-section-title">Системные индикаторы</div>
               <label class="settings-row" for="settings-bluetooth-enabled"><span class="settings-row-label"><span class="settings-row-title">Bluetooth</span><span class="settings-row-hint">Состояние адаптера и меню устройств</span></span><input id="settings-bluetooth-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
             </div>
@@ -139,6 +148,14 @@
         cpu: { enabled: true },
         memory: { enabled: true },
         media: { enabled: true },
+        widgets: {
+          homeMenu: { enabled: true },
+          calendar: { enabled: true },
+          gpuTooltip: { enabled: true },
+          volumeOsd: { enabled: true },
+          bluetoothMenu: { enabled: true },
+          powerMenu: { enabled: true },
+        },
       };
 
       const gpuEnabled = document.querySelector('#settings-gpu-enabled');
@@ -155,6 +172,14 @@
       const bluetoothInterval = document.querySelector(
         '#settings-bluetooth-interval',
       );
+      const widgetControls = {
+        homeMenu: document.querySelector('#settings-widget-home-menu'),
+        calendar: document.querySelector('#settings-widget-calendar'),
+        gpuTooltip: document.querySelector('#settings-widget-gpu-tooltip'),
+        volumeOsd: document.querySelector('#settings-widget-volume-osd'),
+        bluetoothMenu: document.querySelector('#settings-widget-bluetooth-menu'),
+        powerMenu: document.querySelector('#settings-widget-power-menu'),
+      };
       const resetButton = document.querySelector('#settings-reset');
       const statusElement = document.querySelector('#settings-status');
 
@@ -207,6 +232,7 @@
         keyboardEnabled.checked = settings.keyboard.enabled;
         mediaEnabled.checked = settings.media.enabled;
         bluetoothEnabled.checked = settings.bluetooth.enabled;
+        for (const [name, control] of Object.entries(widgetControls)) control.checked = settings.widgets[name].enabled;
 
         fillSelect(
           gpuInterval,
@@ -240,6 +266,7 @@
           cpu: { enabled: cpuEnabled.checked },
           memory: { enabled: memoryEnabled.checked },
           media: { enabled: mediaEnabled.checked },
+          widgets: Object.fromEntries(Object.entries(widgetControls).map(([name, control]) => [name, { enabled: control.checked }])),
         };
       }
 
@@ -322,6 +349,7 @@
         keyboardEnabled,
         mediaEnabled,
         bluetoothEnabled,
+        ...Object.values(widgetControls),
         gpuInterval,
         bluetoothInterval,
       ]) {
