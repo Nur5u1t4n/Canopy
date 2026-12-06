@@ -156,7 +156,10 @@ function scheduleShow(target, pointerEvent, delay = SHOW_DELAY_MS) {
 document.addEventListener('pointerover', event => {
   const target = getTooltipTarget(event.target);
   if (!target || !target.dataset.tooltip?.trim()) return;
-  if (target === activeTarget) return;
+  if (target === activeTarget) {
+    clearHideTimeout();
+    return;
+  }
   scheduleShow(target, event);
 });
 
