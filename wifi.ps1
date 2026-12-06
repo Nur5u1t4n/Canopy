@@ -30,11 +30,12 @@ try {
         exit 0
     }
 
-    $activeAdapter = $wifiAdapters |
-        Where-Object { $_.Status -eq 'Up' } |
-        Select-Object -First 1
+    $activeAdapters = @(
+        $wifiAdapters |
+            Where-Object { $_.Status -eq 'Up' }
+    )
 
-    if (-not $activeAdapter) {
+    if ($activeAdapters.Count -eq 0) {
         $disabledAdapter = $wifiAdapters |
             Where-Object { $_.Status -eq 'Disabled' } |
             Select-Object -First 1
@@ -58,8 +59,23 @@ try {
         exit 0
     }
 
-    $profile = Get-NetConnectionProfile -InterfaceIndex $activeAdapter.ifIndex -ErrorAction SilentlyContinue |
-        Select-Object -First 1
+    $activeAdapter = $null
+    $profile = $null
+
+    foreach ($adapter in $activeAdapters) {
+        $candidateProfile = Get-NetConnectionProfile -InterfaceIndex $adapter.ifIndex -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+
+        if ($null -ne $candidateProfile) {
+            $activeAdapter = $adapter
+            $profile = $candidateProfile
+            break
+        }
+    }
+
+    if ($null -eq $activeAdapter) {
+        $activeAdapter = $activeAdapters | Select-Object -First 1
+    }
 
     if ($null -ne $profile) {
         $ssid = if ([string]::IsNullOrWhiteSpace($profile.Name)) { $null } else { $profile.Name }
