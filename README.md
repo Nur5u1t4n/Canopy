@@ -9,12 +9,17 @@ account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
 actions. Media controls show the active track, artist, album, subtitle, album
 track position, and playback progress, provide previous, play/pause, and next
 actions for Windows media sessions, and show artwork when the Zebar media
-provider exposes it. The home menu on the left opens common user folders.
-Its home-folder shortcut is labelled with the current Windows login name.
+provider exposes it. The home menu on the left opens common user folders. Its folder list is
+customizable in Settings: standard folders can be hidden, and custom absolute
+Windows folder paths can be added. The home-folder shortcut is labelled with
+the current Windows login name. Workspace buttons can be limited to 1–7 visible
+items; the focused workspace remains visible even when it falls outside the
+configured first group.
 The Bluetooth tray icon on the right turns the radio on and off and opens a
 menu that lists the paired devices. The settings button opens a menu that
 toggles the layout badge, media controls, and CPU, memory, GPU, and Bluetooth
-tray items, and sets how often GPU and Bluetooth are polled.
+tray items, configures Home Menu folders and the visible workspace count, and
+sets how often GPU and Bluetooth are polled.
 The bar reserves the top edge so maximized windows do not cover it.
 The popup menus stay warm in the background and close when they lose focus,
 such as when you click the desktop or another application.
