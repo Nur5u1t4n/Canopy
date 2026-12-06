@@ -4,7 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./styles.css" />
-    <script type="module" src="./tooltip.js"></script>
   </head>
   <body class="bluetooth-menu-page">
     <main class="bluetooth-menu" role="dialog" aria-label="Bluetooth">
@@ -203,7 +202,7 @@
 
           if (!device.Connected) {
             item.classList.add('bluetooth-device-clickable');
-            item.dataset.tooltip = 'Подключение откроется в настройках Windows';
+            item.title = 'Подключение откроется в настройках Windows';
             item.addEventListener('click', () =>
               openBluetoothSettings(`Открываю настройки для подключения к «${device.Name}».`),
             );
@@ -236,7 +235,7 @@
           pairButton.className = 'bluetooth-pair';
           pairButton.textContent = 'Сопрячь';
           if (device.CanPair === false) {
-            pairButton.dataset.tooltip = 'Устройство сейчас не готово к сопряжению';
+            pairButton.title = 'Устройство сейчас не готово к сопряжению';
           }
           pairButton.addEventListener('click', () =>
             pairDevice(device.Id, device.Name, pairButton),
