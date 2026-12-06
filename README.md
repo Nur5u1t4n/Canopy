@@ -183,6 +183,7 @@ Run these checks after changing Canopy or Zebar settings:
 - [ ] The home menu opens and its folder shortcuts open the expected locations.
 - [ ] Home Menu settings can hide and restore standard folders, add a custom absolute Windows path, and remove a custom entry.
 - [ ] Home Menu folder settings persist after restarting Zebar.
+- [ ] Home Menu height follows the enabled folder count, shows a compact empty state, and scrolls when the list exceeds its maximum height.
 - [ ] The workspace count setting displays between one and seven workspaces, while keeping the focused workspace visible.
 - [ ] No Canopy keyboard shortcuts are registered; the popups open only from their bar buttons.
 - [ ] The left side of the bar shows only the home-menu button; there is no keyboard-reference button.
