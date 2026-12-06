@@ -115,6 +115,7 @@
         try {
           const widgetWindow = zebar.currentWidget().window.tauri;
           if (visible) {
+            await widgetWindow.setAlwaysOnTop(true);
             await widgetWindow.show();
           } else {
             await widgetWindow.hide();
