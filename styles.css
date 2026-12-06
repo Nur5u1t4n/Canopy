@@ -1812,3 +1812,27 @@ button.tray-item:disabled {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+/* Experimental in-window tooltip: intentionally stays inside the 40px bar WebView. */
+.bar-tooltip {
+  position: absolute;
+  top: 5px;
+  z-index: 30;
+  max-width: min(280px, calc(100% - 12px));
+  overflow: hidden;
+  padding: 6px 9px;
+  color: var(--fg);
+  background: var(--bg-raised);
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 28%);
+  font-size: 10px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bar-tooltip[hidden] {
+  display: none;
+}
