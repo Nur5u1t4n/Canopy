@@ -4,7 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./styles.css" />
-      <script type="module" src="./tooltip.js"></script>
   </head>
   <body class="volume-osd-page">
     <main
@@ -101,7 +100,7 @@
         muteButton.setAttribute('aria-pressed', String(currentMuted));
         const muteLabel = currentMuted ? 'Включить звук' : 'Выключить звук';
         muteButton.setAttribute('aria-label', muteLabel);
-        muteButton.dataset.tooltip = muteLabel;
+        muteButton.title = muteLabel;
       }
 
       function clearHideTimeout() {
