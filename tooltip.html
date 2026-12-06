@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="canopy-tooltip-page">
+    <main id="canopy-tooltip" class="canopy-tooltip" role="tooltip"></main>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.0';
+      import { LogicalPosition } from 'https://esm.sh/@tauri-apps/api@2.0.2/dpi';
+
+      const channel = new BroadcastChannel('canopy-tooltip');
+      const tooltip = document.querySelector('#canopy-tooltip');
+      const widgetWindow = zebar.currentWidget().window.tauri;
+      let activeRequestId = null;
+
+      async function hideTooltip() {
+        try {
+          await widgetWindow.hide();
+        } catch (error) {
+          console.error('Failed to hide Canopy Tooltip:', error);
+        }
+      }
+
+      async function showTooltip(message) {
+        activeRequestId = message.requestId;
+        try {
+          if (typeof widgetWindow.setIgnoreCursorEvents !== 'function') {
+            throw new Error('This Zebar runtime does not support click-through tooltip windows.');
+          }
+          await widgetWindow.setIgnoreCursorEvents(true);
+          tooltip.textContent = message.text;
+          await widgetWindow.setPosition(new LogicalPosition(message.x, message.y));
+          if (activeRequestId !== message.requestId) return;
+          await widgetWindow.show();
+          if (activeRequestId !== message.requestId) {
+            await widgetWindow.hide();
+            return;
+          }
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: true,
+          });
+        } catch (error) {
+          console.error('Failed to show Canopy Tooltip:', error);
+          channel.postMessage({
+            type: 'show-ack',
+            requestId: message.requestId,
+            success: false,
+          });
+        }
+      }
+
+      async function initialize() {
+        if (typeof widgetWindow.setIgnoreCursorEvents !== 'function') {
+          console.error('Canopy Tooltip requires click-through window support.');
+          return;
+        }
+        await widgetWindow.setIgnoreCursorEvents(true);
+        await hideTooltip();
+
+        channel.addEventListener('message', event => {
+          if (event.data?.type === 'show') {
+            showTooltip(event.data);
+          } else if (
+            event.data?.type === 'hide' &&
+            (!event.data.requestId || event.data.requestId === activeRequestId)
+          ) {
+            activeRequestId = null;
+            hideTooltip();
+          }
+        });
+      }
+
+      initialize().catch(error => {
+        console.error('Failed to initialize Canopy Tooltip:', error);
+      });
+    </script>
+  </body>
+</html>
