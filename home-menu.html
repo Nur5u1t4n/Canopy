@@ -135,7 +135,7 @@ if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = $env:USERNAME }
           icon.setAttribute('aria-hidden', 'true');
           icon.innerHTML = folderIcons[folder.icon] || folderIcons.folder;
 
-          button.title = `${button.dataset.label} — ${folder.path}`;
+          button.title = button.dataset.label;
           button.setAttribute('aria-label', button.dataset.label);
 
           const label = document.createElement('span');
