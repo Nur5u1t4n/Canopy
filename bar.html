@@ -383,6 +383,8 @@
           bluetoothMenu: { enabled: true },
           powerMenu: { enabled: true },
         },
+        homeMenu: { folders: [{"id":"home","label":"Домашняя папка","path":"shell:UsersFilesFolder","icon":"home","enabled":true,"custom":false},{"id":"documents","label":"Документы","path":"shell:Personal","icon":"document","enabled":true,"custom":false},{"id":"downloads","label":"Загрузки","path":"shell:Downloads","icon":"download","enabled":true,"custom":false},{"id":"pictures","label":"Изображения","path":"shell:My Pictures","icon":"image","enabled":true,"custom":false},{"id":"music","label":"Музыка","path":"shell:My Music","icon":"music","enabled":true,"custom":false},{"id":"videos","label":"Видео","path":"shell:My Video","icon":"video","enabled":true,"custom":false}] },
+        workspaces: { visibleCount: 4 },
       };
       let settings = loadSettings();
       const gpuTooltipAckTimeoutMs = 150;
@@ -460,6 +462,21 @@
         const memory = section('memory');
         const media = section('media');
         const widgets = section('widgets');
+        const homeMenu = section('homeMenu');
+        const workspaces = section('workspaces');
+        const folderSource = Array.isArray(homeMenu.folders) ? homeMenu.folders : DEFAULT_SETTINGS.homeMenu.folders;
+        const folders = folderSource
+          .filter(folder => folder && typeof folder === 'object')
+          .slice(0, 30)
+          .map((folder, index) => ({
+            id: String(folder.id || `folder-${index + 1}`).slice(0, 80),
+            label: String(folder.label || '').trim().slice(0, 48),
+            path: String(folder.path || '').trim().slice(0, 260),
+            icon: ['home', 'document', 'download', 'image', 'music', 'video', 'folder'].includes(folder.icon) ? folder.icon : 'folder',
+            enabled: pickEnabled(folder.enabled, true),
+            custom: folder.custom === true,
+          }))
+          .filter(folder => folder.label && (/^shell:/i.test(folder.path) || /^[A-Za-z]:\\/.test(folder.path) || /^\\\\/.test(folder.path)));
 
         return {
           gpu: {
@@ -490,6 +507,10 @@
           },
           media: {
             enabled: pickEnabled(media.enabled, DEFAULT_SETTINGS.media.enabled),
+          },
+          homeMenu: { folders },
+          workspaces: {
+            visibleCount: Math.min(7, Math.max(1, Math.round(Number(workspaces.visibleCount) || DEFAULT_SETTINGS.workspaces.visibleCount))),
           },
           widgets: Object.fromEntries(
             Object.entries(DEFAULT_SETTINGS.widgets).map(([name, defaults]) => {
@@ -545,6 +566,8 @@
       }
 
       function applySettings() {
+        renderWorkspaces(providers.outputMap.glazewm?.currentWorkspaces ?? []);
+        homeMenuChannel.postMessage({ type: 'home-menu-settings', folders: settings.homeMenu.folders });
         homeMenuToggle.hidden = !settings.widgets.homeMenu.enabled;
         calendarToggle.hidden = !settings.widgets.calendar.enabled;
         calendarToggle.title = calendarToggle.hidden
@@ -1464,26 +1487,35 @@
         }
       }
 
+      function renderWorkspaces(workspaces) {
+        workspaceList.replaceChildren();
+        const ordered = [...workspaces];
+        const visible = ordered.slice(0, settings.workspaces.visibleCount);
+        const focused = ordered.find(workspace => workspace.hasFocus);
+        if (focused && !visible.includes(focused) && visible.length) {
+          visible[visible.length - 1] = focused;
+          visible.sort((a, b) => ordered.indexOf(a) - ordered.indexOf(b));
+        }
+        for (const workspace of visible) {
+          const button = document.createElement('button');
+          button.className = 'workspace';
+          button.textContent = workspace.displayName ?? workspace.name;
+          button.dataset.workspace = workspace.name;
+          button.setAttribute('aria-current', workspace.hasFocus ? 'true' : 'false');
+          button.setAttribute('title', workspace.name);
+          if (workspace.hasFocus) button.classList.add('focused');
+          if (workspace.isDisplayed) button.classList.add('displayed');
+          workspaceList.append(button);
+        }
+      }
+
       function render() {
         const output = providers.outputMap;
         renderTray(output);
         renderBluetoothTray();
         renderKeyboardLayout();
 
-        workspaceList.replaceChildren();
-        for (const workspace of output.glazewm?.currentWorkspaces ?? []) {
-          const button = document.createElement('button');
-          button.className = 'workspace';
-          button.textContent = workspace.displayName ?? workspace.name;
-          button.dataset.workspace = workspace.name;
-          button.setAttribute(
-            'aria-current',
-            workspace.hasFocus ? 'true' : 'false',
-          );
-          if (workspace.hasFocus) button.classList.add('focused');
-          if (workspace.isDisplayed) button.classList.add('displayed');
-          workspaceList.append(button);
-        }
+        renderWorkspaces(output.glazewm?.currentWorkspaces ?? []);
 
         cpuValue.textContent =
           output.cpu == null ? '--' : `${Math.round(output.cpu.usage)}%`;
@@ -1778,6 +1810,12 @@
         },
         { once: true },
       );
+
+      homeMenuChannel.addEventListener('message', event => {
+        if (event.data?.type === 'request-home-menu-settings') {
+          homeMenuChannel.postMessage({ type: 'home-menu-settings', folders: settings.homeMenu.folders });
+        }
+      });
 
       settingsChannel.addEventListener('message', event => {
         const data = event.data;
