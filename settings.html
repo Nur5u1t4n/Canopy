@@ -84,6 +84,20 @@
               <label class="settings-row" for="settings-widget-power-menu"><span class="settings-row-label"><span class="settings-row-title">Power Menu</span><span class="settings-row-hint">Меню питания и системных действий</span></span><input id="settings-widget-power-menu" class="settings-switch" type="checkbox" role="switch" /></label>
             </div>
             <div class="settings-section">
+              <div class="settings-section-title">Рабочие пространства</div>
+              <label class="settings-row" for="settings-workspaces-count"><span class="settings-row-label"><span class="settings-row-title">Количество на панели</span><span class="settings-row-hint">Отображаемые рабочие пространства (1–7)</span></span><select id="settings-workspaces-count" class="settings-select"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Папки Home Menu</div>
+              <p class="settings-home-folders-hint">Выберите стандартные папки или добавьте собственные каталоги Windows.</p>
+              <div id="settings-home-folders" class="settings-home-folders"></div>
+              <div class="settings-home-folder-add">
+                <input id="settings-home-folder-label" class="settings-text-input" type="text" maxlength="48" placeholder="Название папки" aria-label="Название папки" />
+                <input id="settings-home-folder-path" class="settings-text-input" type="text" maxlength="260" placeholder="Путь, например D:\\Projects" aria-label="Путь к папке" />
+                <button id="settings-home-folder-add" class="settings-add-button" type="button">Добавить</button>
+              </div>
+            </div>
+            <div class="settings-section">
               <div class="settings-section-title">Системные индикаторы</div>
               <label class="settings-row" for="settings-bluetooth-enabled"><span class="settings-row-label"><span class="settings-row-title">Bluetooth</span><span class="settings-row-hint">Состояние адаптера и меню устройств</span></span><input id="settings-bluetooth-enabled" class="settings-switch" type="checkbox" role="switch" /></label>
             </div>
@@ -129,6 +143,8 @@
               <div class="settings-about-row"><span>Окружение</span><strong>GlazeWM</strong></div>
               <div class="settings-about-row"><span>Хранение настроек</span><strong>Локально</strong></div>
             </div>
+            <div class="settings-about-row"><span>Автор</span><strong>Nursultan Mukhametzhanov</strong></div>
+            <a class="settings-project-link" href="https://github.com/Nur5u1t4n" target="_blank" rel="noreferrer">GitHub автора <span aria-hidden="true">↗</span></a>
             <a class="settings-project-link" href="https://github.com/Nur5u1t4n/Canopy" target="_blank" rel="noreferrer">Открыть репозиторий <span aria-hidden="true">↗</span></a>
           </section>
 
@@ -156,6 +172,8 @@
           bluetoothMenu: { enabled: true },
           powerMenu: { enabled: true },
         },
+        homeMenu: { folders: [{"id":"home","label":"Домашняя папка","path":"shell:UsersFilesFolder","icon":"home","enabled":true,"custom":false},{"id":"documents","label":"Документы","path":"shell:Personal","icon":"document","enabled":true,"custom":false},{"id":"downloads","label":"Загрузки","path":"shell:Downloads","icon":"download","enabled":true,"custom":false},{"id":"pictures","label":"Изображения","path":"shell:My Pictures","icon":"image","enabled":true,"custom":false},{"id":"music","label":"Музыка","path":"shell:My Music","icon":"music","enabled":true,"custom":false},{"id":"videos","label":"Видео","path":"shell:My Video","icon":"video","enabled":true,"custom":false}] },
+        workspaces: { visibleCount: 4 },
       };
 
       const gpuEnabled = document.querySelector('#settings-gpu-enabled');
@@ -180,6 +198,11 @@
         bluetoothMenu: document.querySelector('#settings-widget-bluetooth-menu'),
         powerMenu: document.querySelector('#settings-widget-power-menu'),
       };
+      const workspaceCount = document.querySelector('#settings-workspaces-count');
+      const homeFoldersContainer = document.querySelector('#settings-home-folders');
+      const homeFolderLabelInput = document.querySelector('#settings-home-folder-label');
+      const homeFolderPathInput = document.querySelector('#settings-home-folder-path');
+      const addHomeFolderButton = document.querySelector('#settings-home-folder-add');
       const resetButton = document.querySelector('#settings-reset');
       const statusElement = document.querySelector('#settings-status');
 
@@ -247,6 +270,48 @@
           settings.bluetooth.refreshIntervalMs,
         );
         bluetoothInterval.disabled = !settings.bluetooth.enabled;
+        workspaceCount.value = String(settings.workspaces.visibleCount);
+        renderHomeFolders();
+      }
+
+      function renderHomeFolders() {
+        homeFoldersContainer.replaceChildren();
+        for (const folder of settings.homeMenu.folders) {
+          const row = document.createElement('div');
+          row.className = 'settings-home-folder-row';
+          const label = document.createElement('label');
+          label.className = 'settings-home-folder-label';
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'settings-switch';
+          checkbox.checked = folder.enabled;
+          checkbox.setAttribute('role', 'switch');
+          checkbox.addEventListener('change', () => {
+            folder.enabled = checkbox.checked;
+            sendUpdate();
+          });
+          const copy = document.createElement('span');
+          copy.className = 'settings-home-folder-copy';
+          const title = document.createElement('strong');
+          title.textContent = folder.label;
+          const path = document.createElement('small');
+          path.textContent = folder.path;
+          copy.append(title, path);
+          label.append(copy, checkbox);
+          row.append(label);
+          if (folder.custom) {
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'settings-remove-button';
+            remove.textContent = 'Удалить';
+            remove.addEventListener('click', () => {
+              settings.homeMenu.folders = settings.homeMenu.folders.filter(item => item.id !== folder.id);
+              sendUpdate();
+            });
+            row.append(remove);
+          }
+          homeFoldersContainer.append(row);
+        }
       }
 
       function collectSettings() {
@@ -266,6 +331,8 @@
           cpu: { enabled: cpuEnabled.checked },
           memory: { enabled: memoryEnabled.checked },
           media: { enabled: mediaEnabled.checked },
+          homeMenu: settings.homeMenu,
+          workspaces: { visibleCount: Number(workspaceCount.value) || 4 },
           widgets: Object.fromEntries(Object.entries(widgetControls).map(([name, control]) => [name, { enabled: control.checked }])),
         };
       }
@@ -356,6 +423,38 @@
         control.addEventListener('change', sendUpdate);
       }
       resetButton.addEventListener('click', resetSettings);
+      workspaceCount.addEventListener('change', sendUpdate);
+      addHomeFolderButton.addEventListener('click', () => {
+        const label = homeFolderLabelInput.value.trim();
+        const path = homeFolderPathInput.value.trim();
+        if (!label || !path) {
+          flashStatus('Укажите название и путь', true);
+          return;
+        }
+        if (!(/^[A-Za-z]:\\/.test(path) || /^\\\\/.test(path))) {
+          flashStatus('Нужен абсолютный путь Windows', true);
+          return;
+        }
+        if (settings.homeMenu.folders.some(folder => folder.path.toLowerCase() === path.toLowerCase())) {
+          flashStatus('Эта папка уже добавлена', true);
+          return;
+        }
+        if (settings.homeMenu.folders.length >= 30) {
+          flashStatus('Максимум 30 папок', true);
+          return;
+        }
+        settings.homeMenu.folders.push({
+          id: `custom-${Date.now()}`,
+          label: label.slice(0, 48),
+          path: path.slice(0, 260),
+          icon: 'folder',
+          enabled: true,
+          custom: true,
+        });
+        homeFolderLabelInput.value = '';
+        homeFolderPathInput.value = '';
+        sendUpdate();
+      });
 
       settingsChannel.addEventListener('message', event => {
         const data = event.data;
