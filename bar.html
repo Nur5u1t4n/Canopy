@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./styles.css" />
+      <script type="module" src="./tooltip.js"></script>
   </head>
   <body>
     <main class="bar">
@@ -14,8 +15,8 @@
           type="button"
           aria-label="Открыть меню папок"
           aria-haspopup="dialog"
-          title="Меню папок"
-          data-default-title="Меню папок"
+          data-tooltip="Меню папок"
+          data-default-tooltip="Меню папок"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2.8 7.1 8h2.4L5.8 13h4.6l-3.1 4h9.4l-3.1-4h4.6l-3.7-5h2.4L12 2.8Z" />
@@ -58,7 +59,7 @@
             class="media-control-button"
             type="button"
             aria-label="Предыдущий трек"
-            title="Предыдущий трек"
+            data-tooltip="Предыдущий трек"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 5v14M19 6l-9 6 9 6z" />
@@ -69,7 +70,7 @@
             class="media-control-button media-play-pause"
             type="button"
             aria-label="Продолжить воспроизведение"
-            title="Воспроизведение / пауза"
+            data-tooltip="Воспроизведение / пауза"
           >
             <svg class="media-play-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m8 5 12 7-12 7z" />
@@ -83,7 +84,7 @@
             class="media-control-button"
             type="button"
             aria-label="Следующий трек"
-            title="Следующий трек"
+            data-tooltip="Следующий трек"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M18 5v14M5 6l9 6-9 6z" />
@@ -96,8 +97,8 @@
           type="button"
           aria-label="Открыть календарь"
           aria-haspopup="dialog"
-          title="Календарь"
-          data-default-title="Календарь"
+          data-tooltip="Календарь"
+          data-default-tooltip="Календарь"
         >
           <time id="clock" class="clock">Загрузка...</time>
         </button>
@@ -109,12 +110,12 @@
           class="layout-indicator"
           type="button"
           aria-label="Раскладка клавиатуры: неизвестно"
-          title="Раскладка клавиатуры: неизвестно"
+          data-tooltip="Раскладка клавиатуры: неизвестно"
         >
           --
         </button>
         <div id="cpu-metric" class="metric" role="group" aria-label="ЦП">
-          <span class="metric-label cpu-label" title="ЦП">
+          <span class="metric-label cpu-label" data-tooltip="ЦП">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="6" y="6" width="12" height="12" rx="2.5" />
               <rect x="9.5" y="9.5" width="5" height="5" rx="1.5" />
@@ -126,7 +127,7 @@
           <span id="cpu" class="metric-value">--</span>
         </div>
         <div id="memory-metric" class="metric" role="group" aria-label="ОЗУ">
-          <span class="metric-label memory-label" title="ОЗУ">
+          <span class="metric-label memory-label" data-tooltip="ОЗУ">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="2.5" y="6.5" width="19" height="8.5" rx="1.5" />
               <path d="M7.5 6.5v8.5M12 6.5v8.5M16.5 6.5v8.5" />
@@ -143,7 +144,7 @@
         >
           <span
             class="metric-label gpu-integrated-label"
-            title="Встроенный графический процессор"
+            data-tooltip="Встроенный графический процессор"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="2.5" y="5.5" width="19" height="11" rx="2" />
@@ -162,7 +163,7 @@
         >
           <span
             class="metric-label gpu-discrete-label"
-            title="Дискретный графический процессор"
+            data-tooltip="Дискретный графический процессор"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="2.5" y="5.5" width="19" height="10" rx="2" />
@@ -180,7 +181,7 @@
             role="img"
             data-state="unknown"
             aria-label="Wi-Fi: состояние неизвестно"
-            title="Wi-Fi: состояние неизвестно"
+            data-tooltip="Wi-Fi: состояние неизвестно"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M2.5 8.5a15 15 0 0 1 19 0" />
@@ -196,7 +197,7 @@
             type="button"
             data-state="unknown"
             aria-label="Bluetooth: состояние неизвестно"
-            title="Bluetooth: состояние неизвестно"
+            data-tooltip="Bluetooth: состояние неизвестно"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 7l10 10-5 4V3l5 4L7 17" />
@@ -210,7 +211,7 @@
             data-state="unknown"
             aria-label="Звук: состояние неизвестно"
             aria-pressed="false"
-            title="Звук: состояние неизвестно"
+            data-tooltip="Звук: состояние неизвестно"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4z" />
@@ -225,7 +226,7 @@
             role="img"
             data-state="unknown"
             aria-label="Микрофон: состояние неизвестно"
-            title="Микрофон: состояние неизвестно"
+            data-tooltip="Микрофон: состояние неизвестно"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -239,7 +240,7 @@
             role="img"
             data-state="unknown"
             aria-label="Батарея: состояние неизвестно"
-            title="Батарея: состояние неизвестно"
+            data-tooltip="Батарея: состояние неизвестно"
             hidden
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -271,8 +272,8 @@
           type="button"
           aria-label="Открыть настройки Canopy"
           aria-haspopup="dialog"
-          title="Настройки"
-          data-default-title="Настройки"
+          data-tooltip="Настройки"
+          data-default-tooltip="Настройки"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
@@ -287,8 +288,8 @@
           type="button"
           aria-label="Открыть меню питания"
           aria-haspopup="dialog"
-          title="Меню питания"
-          data-default-title="Меню питания"
+          data-tooltip="Меню питания"
+          data-default-tooltip="Меню питания"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2v10" />
@@ -567,9 +568,9 @@
         homeMenuChannel.postMessage({ type: 'home-menu-settings', folders: settings.homeMenu.folders });
         homeMenuToggle.hidden = !settings.widgets.homeMenu.enabled;
         calendarToggle.hidden = !settings.widgets.calendar.enabled;
-        calendarToggle.title = calendarToggle.hidden
+        calendarToggle.dataset.tooltip = calendarToggle.hidden
           ? 'Календарь отключён'
-          : calendarToggle.dataset.defaultTitle;
+          : calendarToggle.dataset.defaultTooltip;
         powerMenuToggle.hidden = !settings.widgets.powerMenu.enabled;
         if (!settings.widgets.gpuTooltip.enabled) {
           clearGpuTooltipHideTimeout();
@@ -886,21 +887,21 @@
           if (toggleResult.acknowledged) {
             if (toggleResult.success) {
               button.classList.remove('has-error');
-              button.title = button.dataset.defaultTitle;
+              button.dataset.tooltip = button.dataset.defaultTooltip;
             } else {
               button.classList.add('has-error');
-              button.title = `Не удалось изменить видимость ${menuLabel}`;
+              button.dataset.tooltip = `Не удалось изменить видимость ${menuLabel}`;
             }
             return;
           }
 
           await zebar.startWidgetPreset(widgetName, presetName);
           button.classList.remove('has-error');
-          button.title = button.dataset.defaultTitle;
+          button.dataset.tooltip = button.dataset.defaultTooltip;
         } catch (error) {
           console.error(`Failed to open ${menuLabel}:`, error);
           button.classList.add('has-error');
-          button.title = `Не удалось открыть ${menuLabel}: ${String(error)}`;
+          button.dataset.tooltip = `Не удалось открыть ${menuLabel}: ${String(error)}`;
         } finally {
           handlingMenuToggles.delete(button);
         }
@@ -909,7 +910,7 @@
       function setTrayItem(element, state, label) {
         element.dataset.state = state;
         element.setAttribute('aria-label', label);
-        element.title = label;
+        element.dataset.tooltip = label;
       }
 
       function renderWifiTray() {
@@ -1466,7 +1467,7 @@
             : 'Раскладка клавиатуры: неизвестно';
           keyboardLayout.textContent = '--';
           keyboardLayout.dataset.state = 'unknown';
-          keyboardLayout.title = label;
+          keyboardLayout.dataset.tooltip = label;
           keyboardLayout.setAttribute('aria-label', label);
           return;
         }
@@ -1475,7 +1476,7 @@
         const label = `Раскладка клавиатуры: ${layout}`;
         keyboardLayout.textContent = shortCode;
         keyboardLayout.dataset.state = 'on';
-        keyboardLayout.title = `${label}. Нажмите, чтобы переключить.`;
+        keyboardLayout.dataset.tooltip = `${label}. Нажмите, чтобы переключить.`;
         keyboardLayout.setAttribute('aria-label', label);
       }
 
@@ -1681,7 +1682,7 @@
           mediaProgressTimerId = null;
         }
         renderMediaProgress();
-        mediaControls.title =
+        mediaControls.dataset.tooltip =
           mediaControlError ||
           [
             title,
