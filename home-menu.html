@@ -201,23 +201,29 @@
         if (event.key === 'Escape') setMenuVisibility(false);
       });
 
-      window.addEventListener('blur', () => {
+      function cancelBlurClose() {
         if (blurCloseTimeoutId !== null) {
           clearTimeout(blurCloseTimeoutId);
+          blurCloseTimeoutId = null;
         }
+      }
+
+      function scheduleBlurClose() {
+        cancelBlurClose();
         blurCloseTimeoutId = setTimeout(async () => {
           blurCloseTimeoutId = null;
-          if (document.hasFocus()) return;
-
           if (isMenuVisible) await setMenuVisibility(false);
         }, 120);
-      });
+      }
 
-      window.addEventListener('focus', () => {
-        if (blurCloseTimeoutId !== null) {
-          clearTimeout(blurCloseTimeoutId);
-          blurCloseTimeoutId = null;
+      menuWindow.onFocusChanged(({ payload: focused }) => {
+        if (focused) {
+          cancelBlurClose();
+        } else {
+          scheduleBlurClose();
         }
+      }).catch(error => {
+        console.error('Failed to subscribe to Home Menu focus changes:', error);
       });
 
       homeMenuChannel.postMessage({ type: 'request-home-menu-settings' });
