@@ -101,3 +101,5 @@ The Reminder MVP should remain local-only and should not include accounts, cloud
 
 - Canopy is currently a Zebar widget pack; the modular architecture described here is a future direction, not an existing feature.
 - Prefer existing tools for general-purpose functions when they already meet the user's needs. Build a Canopy-specific plugin only when it adds meaningful integration or solves a clear gap.
+
+- [x] Add enable/disable controls for Home Menu, Calendar, GPU Tooltip, Volume OSD, Bluetooth Menu and Power Menu in Canopy Settings.
