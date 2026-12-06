@@ -281,13 +281,36 @@ button:focus-visible {
   border-color: transparent;
 }
 
+button.layout-indicator {
+  appearance: none;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+button.layout-indicator:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+button.layout-indicator:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+button.layout-indicator:disabled {
+  cursor: default;
+}
+
 .media-controls {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 3px;
   padding-right: 12px;
-  border-right: 1px solid var(--border);
 }
 
 .media-controls[hidden] {
