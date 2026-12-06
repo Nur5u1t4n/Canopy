@@ -8,13 +8,13 @@
   <body class="calendar-page">
     <main class="calendar" role="dialog" aria-label="Календарь">
       <header class="calendar-header">
-        <button id="calendar-previous" class="calendar-nav" type="button" aria-label="Предыдущий месяц">
+        <button id="calendar-previous" class="calendar-nav" type="button" aria-label="Предыдущий месяц" title="Предыдущий месяц">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
           </svg>
         </button>
         <h1 id="calendar-month" class="calendar-month"></h1>
-        <button id="calendar-next" class="calendar-nav" type="button" aria-label="Следующий месяц">
+        <button id="calendar-next" class="calendar-nav" type="button" aria-label="Следующий месяц" title="Следующий месяц">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m9 18 6-6-6-6" />
           </svg>
@@ -32,7 +32,7 @@
       <div id="calendar-days" class="calendar-days" aria-label="Дни месяца"></div>
       <footer class="calendar-footer">
         <span id="calendar-selected-date" class="calendar-selected-date"></span>
-        <button id="calendar-today" class="calendar-today" type="button">Сегодня</button>
+        <button id="calendar-today" class="calendar-today" type="button" title="Перейти к текущей дате">Сегодня</button>
       </footer>
     </main>
 
@@ -84,6 +84,7 @@
           dayButton.type = 'button';
           dayButton.textContent = String(date.getDate());
           dayButton.setAttribute('aria-label', fullDateFormatter.format(date));
+          dayButton.title = fullDateFormatter.format(date);
           dayButton.setAttribute(
             'aria-pressed',
             String(isSameDate(date, selectedDate)),
