@@ -1,216 +1,236 @@
 # Canopy
 
-A minimal Zebar bar and power menu, styled with the dark Everforest palette.
-The bar shows GlazeWM workspaces, the active keyboard layout, CPU, memory,
-integrated and discrete GPU usage, and the current Russian-localized date and
-time. Its power menu opens
-from the right edge, shows the current Windows
-account, and provides lock, sleep, hibernate, sign-out, restart, and shutdown
-actions. Media controls show the active track, artist, album, subtitle, album
-track position, and playback progress, provide previous, play/pause, and next
-actions for Windows media sessions, and show artwork when the Zebar media
-provider exposes it. The home menu on the left opens common user folders. Its folder list is
-customizable in Settings: standard folders can be hidden, and custom absolute
-Windows folder paths can be added, up to 12 folders in total. The home-folder shortcut is labelled with
-the current Windows login name. Workspace buttons can be limited to 1–7 visible
-items; the focused workspace remains visible even when it falls outside the
-configured first group.
-The Bluetooth tray icon on the right turns the radio on and off and opens a
-menu that lists the paired devices. The settings button opens a menu that
-toggles the layout badge, media controls, and CPU, memory, GPU, and Bluetooth
-tray items, configures Home Menu folders and the visible workspace count, and
-sets how often GPU and Bluetooth are polled.
-The bar reserves the top edge so maximized windows do not cover it.
-The popup menus stay warm in the background and close when they lose focus,
-such as when you click the desktop or another application.
+> **Project status: FROZEN — no further development is currently planned.**
+>
+> Canopy is preserved as a record of an experimental Windows desktop panel built with Zebar and GlazeWM. The project is not actively maintained. No new features, compatibility updates, bug fixes, or support are planned. The repository is kept for reference; use it at your own risk.
 
-## Install
+Canopy is a personal, Everforest Dark–inspired desktop bar and widget pack for Windows. It started as a lightweight top bar and grew to include popup menus, system indicators, media controls, and local Windows integrations.
 
-This folder is a Zebar widget pack. Keep it one level below
-`%USERPROFILE%\.glzr\zebar` so Zebar can discover `zpack.json`. Open Zebar's
-GUI, select **My widgets**, then start **Canopy Bar** and optionally enable
-**Run on startup**.
+The project reached a useful feature set, but repeated regressions between otherwise unrelated windows and widgets made further development difficult to maintain safely. The decision to freeze the project was made because the existing architecture and runtime did not provide enough isolation between components.
 
-Canopy does not register any keyboard shortcuts. The home menu, calendar,
-settings, power menu, and Bluetooth menu open from their buttons on the bar.
-The bar itself never takes focus, so clicking its buttons leaves the active
-application and its input language untouched. The bar starts each popup once
-and keeps it warm, so opening it never rebuilds the window.
+## Preview
 
-The workspace buttons require GlazeWM to be running with its Zebar provider
-available. CPU, memory, and clock are provided by Zebar.
-Media controls use Zebar's Windows media provider and do not require additional
-shell-command permissions. Available controls depend on the active media session.
-Clicking the keyboard-layout badge switches the active window to the next
-installed layout through a local helper that runs while the Canopy Bar is open.
+![Canopy desktop panel preview](resources/preview-image-1.png)
 
-The power menu uses Zebar's per-widget shell-command permissions to run a
-fixed allowlist of Windows actions. Restart, shutdown, hibernate, and sign-out
-require an in-menu confirmation. The full name, membership in the Windows
-Administrators group, and account picture are read locally; the administrator
-label describes the account group, not whether Zebar is currently elevated.
-If no account picture is available, the menu shows the user's initials.
-This data is not sent to a service.
+## Project status and support
 
+- **Status:** Frozen / On hold indefinitely.
+- **Development:** No further development is currently planned.
+- **Maintenance:** No active maintenance or compatibility guarantees.
+- **Issues and pull requests:** They may remain unanswered or unmerged.
+- **Releases:** No release schedule or packaged installer is provided.
+- **Recommended use:** Treat this repository as an experimental reference, not as a maintained desktop environment component.
 
-After adding or changing widgets or shell permissions in `zpack.json`, fully
-exit and reopen Zebar so it reloads the pack configuration.
+The latest project state is preserved on the `develop` branch. It represents the last working project snapshot used during development. The current runtime was manually checked on the author's Windows setup after a full Zebar restart, but this does not guarantee that every feature works on other machines or configurations.
 
-## Wi-Fi
+## Features
 
-The Wi-Fi tray indicator is read independently from Zebar's network provider.
-The bar polls `wifi.ps1` every five seconds. The helper identifies physical
-wireless adapters through Windows network adapter metadata, then matches an
-active adapter to `Get-NetConnectionProfile` by interface index. A matching
-connection profile means Wi-Fi is connected; its name is shown when available.
-A missing SSID does not turn a connected state into a disconnected state.
+The last developed version included the following components:
 
-The indicator distinguishes connected, disconnected, disabled, missing-adapter,
-and data-error states. VPN and virtual adapters are not used as the Wi-Fi source
-of truth. Signal strength is intentionally omitted until it can be obtained from
-a stable, locale-independent Windows API.
+### Main bar
 
-The helper is invoked as:
+- Everforest Dark visual style with a compact, 40-pixel top bar.
+- GlazeWM workspace indicators.
+- Date and time with Russian-localized display.
+- CPU and memory usage.
+- Separate integrated and discrete GPU metrics.
+- Keyboard layout indicator with a click action to switch the active window to the next installed layout.
+- Media controls for supported Windows media sessions:
+  - Track title, artist, album, subtitle, and track position when provided.
+  - Playback progress and album artwork when available.
+  - Previous, play/pause, and next actions when supported by the active session.
+- Compact system tray indicators for Wi-Fi, Bluetooth, audio, microphone, and battery where available.
+- The bar is configured as a docked top-edge window so maximized applications leave room for it.
 
-```powershell
-& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\wifi.ps1') -Mode state
-```
+### Popup windows
 
-It prints one compact JSON object to stdout. The Canopy Bar privilege in
-`zpack.json` allows only this exact script and `state` mode.
+- **Home Menu** — shortcuts to common Windows folders, optional custom folder paths, and configurable folder visibility.
+- **Calendar** — a calendar popup with month navigation.
+- **Power Menu** — lock, sleep, hibernate, sign out, restart, and shutdown actions. Destructive actions require in-menu confirmation.
+- **Settings** — controls for available bar items, popup modules, Home Menu folders, workspace count, and selected polling intervals.
+- **Bluetooth Menu** — radio state, paired-device list, nearby-device scan, pairing, and a shortcut to Windows Bluetooth settings.
+- **GPU Tooltip** — a compact GPU usage detail window.
+- **Volume OSD** — volume and mute controls with a compact on-screen display.
 
-## Bluetooth
+The exact availability and behavior of individual features depend on Windows, hardware, installed devices, and the data exposed by Zebar providers.
 
-The bar shows a Bluetooth tray icon (`bar.html`): it turns green when the radio
-is on and muted when it is off, and its tooltip reads "Bluetooth: включён",
-"Bluetooth: выключен", or "Bluetooth: адаптер не найден" when no radio exists.
-Clicking the icon opens the **Bluetooth Menu** popup (`bluetooth-menu.html`),
-which shows the current state, a toggle, and two device sections:
+## Technology
 
-- **Мои устройства** — the paired devices. Each row shows *Подключено* (green) or
-  *Спарено* (aqua). Clicking a paired but disconnected row opens the Windows
-  settings page, because Windows does not let a script connect an
-  already-paired device (in particular audio devices) — only Settings can.
-- **Доступные** — nearby devices that are not paired yet. The **Сканировать**
-  button runs a fresh scan, and each row has a **Сопрячь** button that pairs the
-  device from the panel.
+Canopy is a **Zebar v3 widget pack**, not a standalone Windows application.
 
-A settings button opens the Windows Bluetooth settings page.
-
-### How the toggle works
-
-The toggle drives the real Windows Bluetooth radio through the **WinRT Radio
-API** (`Windows.Devices.Radios.Radio`) — the same mechanism the Windows Settings
-toggle uses. `bluetooth.ps1` calls `Radio.SetStateAsync(On | Off)`; Windows
-returns `RadioAccessStatus.Allowed`, and `Radio.State` then reflects the new
-value.
-
-This replaced an earlier registry/PnP approach that did not work:
-
-- Writing `DisableRadio` under
-  `HKLM:\SYSTEM\CurrentControlSet\Enum\<InstanceId>\Device Parameters` is a
-  no-op, and restarting the `bthserv` service does not change the radio either.
-- `Get-PnpDevice -Class Bluetooth -Status OK` is not a valid on/off probe: the
-  adapter keeps `Status = OK` in Device Manager even while the radio reports
-  `State = Off`. `Radio.State` is the only reliable source of truth.
-
-No elevation is required. `SetStateAsync` returns `Allowed` and flips the radio
-from a normal, non-elevated process (verified with a restricted-token run), so
-Zebar does **not** need to run as administrator for this to work.
-
-### The script
-
-`bluetooth.ps1` is invoked as:
-
-```
-& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\bluetooth.ps1') -Mode <mode>
-& (Join-Path $env:USERPROFILE '.glzr\zebar\Canopy\bluetooth.ps1') -Mode pair -Id '<device id>'
-```
-
-It supports five modes and prints compact JSON on stdout:
-
-| Mode | Output |
+| Area | Implementation |
 | --- | --- |
-| `state` | `{"enabled":true,"present":true}` |
-| `toggle` | flips the radio, then prints the new `state` |
-| `devices` | a JSON array of paired devices, or `[]` |
-| `available` | a JSON array of nearby unpaired devices, or `[]` |
-| `pair` | pairs the device given by `-Id`, then prints `{"status":"<PairingStatus>","paired":true,"name":"Device name"}` |
+| Widget runtime | [Zebar](https://github.com/glzr-io/zebar) v3 |
+| Window manager integration | [GlazeWM](https://github.com/glzr-io/glazewm) |
+| UI | HTML, CSS, and JavaScript ES modules |
+| Widget API | Zebar API, imported from `https://esm.sh/zebar@3.0` |
+| Windows integration | PowerShell helper scripts and Windows APIs |
+| Widget communication | `BroadcastChannel` messages |
+| Visual direction | [Everforest](https://github.com/sainnhe/everforest) Dark |
 
-`present` is `false` when no Bluetooth radio exists. Each paired device entry is:
+There is no package manager, bundler, build pipeline, lint setup, or automated test suite. The widget files are loaded by Zebar directly.
 
-```json
-{ "Id": "<device id>", "Name": "Device name", "Paired": true, "Connected": false }
-```
+### Repository structure
 
-Each available device entry is:
+| File | Purpose |
+| --- | --- |
+| `zpack.json` | Widget definitions, presets, window properties, caching, and shell-command permissions. |
+| `bar.html` | Main bar UI, providers, system indicators, and popup coordination. |
+| `home-menu.html` | Home Menu popup. |
+| `calendar.html` | Calendar popup. |
+| `power-menu.html` | Power Menu popup. |
+| `settings.html` | Settings popup. |
+| `bluetooth-menu.html` | Bluetooth device and radio controls. |
+| `gpu-tooltip.html` | GPU detail tooltip window. |
+| `volume-osd.html` | Volume on-screen display. |
+| `styles.css` | Shared visual styles. |
+| `*.ps1` | Windows helper scripts for Wi-Fi, Bluetooth, GPU metrics, keyboard layout, and window behavior. |
+| `TODO.md` | Historical development roadmap; it is not an active commitment to continue development. |
+| `AGENTS.md` | Development notes and runtime constraints. |
 
-```json
-{ "Id": "<device id>", "Name": "Device name", "Paired": false, "CanPair": true }
-```
+## Requirements and environment
 
-`devices` and `available` return `[]` when nothing matches; an empty list is a
-normal state, not an error. Enumeration uses
-`BluetoothDevice.GetDeviceSelectorFromPairingState($true | $false)` through WinRT,
-so `devices` returns only paired devices and `available` only unpaired ones. Both
-are queried only while the radio is on (with the radio off WinRT returns `[]`).
+Canopy was developed for Windows using:
 
-`pair` resolves the id with `DeviceInformation.CreateFromIdAsync`, calls
-`DeviceInformationPairing.PairAsync`, and reports the resulting
-`DevicePairingResult.Status` (for example `Paired` or `Failed`). Only pairing is
-possible from a script; connecting an already-paired device is not exposed by
-Windows and stays in Settings.
+- Windows 11.
+- Zebar v3.
+- GlazeWM for workspace integration.
+- PowerShell for local helper scripts.
 
-The script must stay ASCII-only and be saved without a BOM: Windows PowerShell
-5.1 reads `.ps1` files using the system ANSI code page, so a non-ASCII string
-literal breaks parsing with an `UnexpectedToken` error.
+The workspace indicators require GlazeWM and its Zebar provider. Other indicators depend on the corresponding Windows hardware, services, and Zebar providers.
 
-### Permissions
+This project was developed and tested primarily in one personal Windows environment. It has not been validated as a general-purpose distribution across different Windows versions, display configurations, hardware vendors, or multi-monitor setups.
 
-The Bluetooth privileges in `zpack.json` are deliberately narrow:
+## Installation
 
-- **Canopy Bar** may run `bluetooth.ps1` in `state` and `toggle` modes.
-- **Bluetooth Menu** may also run it in `devices`, `available`, and `pair` modes
-  (the `pair` form additionally allows a single `-Id '<device id>'` argument
-  restricted to id-safe characters), and may run
-  `Start-Process 'ms-settings:bluetooth'` to open the Windows settings page.
+> **Installation is not recommended for regular use.** The project is frozen, has no maintained release, and has not been validated on a broad range of systems.
 
-The bar and the menu coordinate over the `canopy-bluetooth`
-`BroadcastChannel` using the shared `toggle`/`toggle-ack`/`toggle-result`
-protocol, and the menu closes on Escape or when it loses focus.
+If you still want to inspect or run it:
 
-## Manual smoke test
+1. Install and configure Zebar v3.
+2. Install GlazeWM if you want workspace indicators.
+3. Clone this repository into:
+   `%USERPROFILE%\.glzr\zebar\Canopy`
+4. Open the Zebar GUI.
+5. Go to **My widgets** and start **Canopy Bar**.
+6. Review the widget permissions in `zpack.json` before running the pack.
 
-Run these checks after changing Canopy or Zebar settings:
+After changing `zpack.json`, widget files, or shell-command permissions, fully exit and restart Zebar. Reloading an individual widget may not reload the pack configuration or clear the previous runtime state.
 
-- [ ] Zebar loads the Canopy Bar and displays workspaces, CPU, memory, and time.
-- [ ] The power menu opens, toggles, closes with Escape, and closes on blur.
-- [ ] Repeated clicks do not create duplicate power-menu windows.
-- [ ] The date is centered and opens a calendar with working month navigation.
-- [ ] Starting media in a supported Windows app shows its title and artist.
-- [ ] Album, subtitle, track position, and playback progress appear when provided by the media session.
-- [ ] Media artwork is displayed when available from the Zebar media provider.
-- [ ] Previous, play/pause, and next work when supported by the media session.
-- [ ] Integrated and discrete GPU usage appear separately and match their adapter names.
-- [ ] The keyboard-layout badge shows the active layout (`EN`, `RU`, …) and updates when the Windows input language changes; clicking it switches the active window to the next installed layout.
-- [ ] Clicking any bar button does not move focus away from the active application.
-- [ ] GPU hover details use the Everforest tooltip style and close when the pointer leaves.
-- [ ] The compact tray beside the power button shows Wi-Fi, Bluetooth, sound, microphone, and battery icons without pushing the sensor metrics off the bar; the battery icon is hidden on systems without a battery.
-- [ ] Tray tooltips show the connected Wi-Fi SSID/signal, Bluetooth state, volume or mute state, and battery percentage when available.
-- [ ] The Bluetooth tray icon turns the radio on and off, matching the Windows Settings toggle.
-- [ ] The Bluetooth menu shows the current state, lists paired devices with their connection status, scans for available devices, pairs one from the panel, and its settings button opens Windows Bluetooth settings.
-- [ ] The settings button opens the settings menu; toggling GPU, CPU, memory, keyboard layout, media, or Bluetooth hides or restores the matching bar item immediately, and changing the GPU or Bluetooth interval takes effect without a restart.
-- [ ] Reset in the settings menu restores the default visibility and intervals.
-- [ ] The battery icon shows the current charge percentage beside it.
-- [ ] Clicking the sound icon toggles mute; scrolling the wheel over it raises or lowers the volume and shows a small volume OSD under the bar. The OSD stays open while hovered; its bar supports click and drag, its speaker button toggles mute, and it hides shortly after the pointer leaves. The tray icon switches to a slashed speaker when muted.
-- [ ] The home menu opens and its folder shortcuts open the expected locations.
-- [ ] Home Menu settings can hide and restore standard folders, add a custom absolute Windows path, and remove a custom entry.
-- [ ] Home Menu folder settings persist after restarting Zebar.
-- [ ] Home Menu height follows the enabled folder count, shows a compact empty state, and scrolls when the list exceeds its maximum height.
-- [ ] The workspace count setting displays between one and seven workspaces, while keeping the focused workspace visible.
-- [ ] No Canopy keyboard shortcuts are registered; the popups open only from their bar buttons.
-- [ ] The left side of the bar shows only the home-menu button; there is no keyboard-reference button.
-- [ ] Maximized windows leave the Canopy Bar visible at the top edge.
-- [ ] The account name and picture load, or initials appear as a fallback.
-- [ ] Lock works; hibernate, sign-out, restart, and shutdown show confirmation.
-- [ ] Test sleep and other power actions only after saving open work.
+Canopy does not register its own keyboard shortcuts in the frozen version. The menus are opened from the corresponding buttons on the bar.
+
+## Windows integrations and permissions
+
+Canopy uses small PowerShell helpers for features that are not exposed directly by the available Zebar providers.
+
+- **Wi-Fi:** identifies physical wireless adapters and matches active connections to Windows network connection profiles.
+- **Bluetooth:** uses the WinRT Radio API to read and change radio state; WinRT device APIs enumerate paired and nearby devices and initiate pairing.
+- **GPU metrics:** reads adapter and usage information using Windows graphics/performance interfaces.
+- **Keyboard layout:** reads the active input layout and provides a helper for switching the active window's layout.
+- **Power actions:** invokes a fixed set of Windows commands for lock, sleep, hibernate, sign out, restart, and shutdown.
+
+Shell commands are declared per widget in `zpack.json` using explicit program and argument allowlists. These permissions should remain narrow. Review the commands and scripts yourself before running the project.
+
+Account information used by the Power Menu is read locally. The project was designed not to send this information to an external service. This is a description of the implementation, not an independent security audit.
+
+## Engineering challenges and known limitations
+
+The main reason for freezing Canopy was not a lack of features. It was the difficulty of changing one part of the interface without affecting other parts of the application.
+
+The following problems were encountered during development.
+
+### 1. Popup windows were not sufficiently isolated
+
+The bar and its popup windows are separate Zebar widgets, but they still depend on shared runtime behavior:
+
+- The bar starts and toggles popup widgets.
+- Widgets coordinate through named `BroadcastChannel` instances.
+- Toggle requests use acknowledgement and result messages.
+- Focus and blur events control popup dismissal.
+- Some windows remain cached or warm in the background.
+
+This created a lifecycle in which changes to window focus, visibility, timing, or communication could affect other menus. A component being a separate widget did not guarantee that its behavior was independent from the rest of the interface.
+
+### 2. Tooltip experiments caused regressions in other menus
+
+Several approaches to custom tooltips were explored.
+
+- A shared tooltip controller and a separate tooltip window added another window lifecycle and another layer of cross-widget coordination.
+- Dynamic tooltip sizing required measuring content and resizing/repositioning a native window at runtime. After this experiment was merged, Home Menu, Calendar, Settings, and Power Menu stopped working correctly in the tested runtime. The changes were reverted.
+- A DOM tooltip overlay inside the bar WebView required increasing the WebView height. Although the visible bar remained 40 pixels high, the docked window became taller and Windows reserved additional work area. Maximized windows consequently started lower on the screen. This approach was rejected.
+- Native WebView title tooltips were also tried. A later runtime session showed menus failing to open after that change; the tooltip changes were reverted. A full Zebar restart restored normal menu opening. The exact cause was not conclusively isolated, so this incident should not be treated as proof that native title tooltips themselves were the root cause.
+
+These experiments showed that tooltip rendering, native window geometry, popup focus, and menu lifecycle were more tightly coupled than expected.
+
+### 3. Dock geometry affected the Windows work area
+
+The main bar uses Zebar's dock-to-edge behavior to keep maximized windows from covering it. This is useful, but it means the dimensions of the docked window matter to Windows.
+
+An overlay that extends the WebView beyond the visible bar can change the reserved work area even when the extra area is transparent. The result is a desktop layout regression that is not necessarily visible when testing the bar in isolation.
+
+### 4. Zebar configuration changes require a full restart
+
+Changes to `zpack.json`, widget definitions, and shell permissions are not always reflected by simply reloading a widget. Cached windows and existing runtime state can make a change appear broken or partially applied.
+
+A full exit and restart of Zebar was repeatedly necessary to verify the actual state. This made the edit–test–debug cycle slower and increased the risk of confusing stale runtime behavior with a code regression.
+
+### 5. Focus and dismissal behavior was fragile
+
+Popup menus need to receive input while the main bar should not steal focus from the active application. They also need to close on Escape or when focus moves elsewhere.
+
+These requirements interact with window activation, blur events, pointer movement, and asynchronous show/hide messages. Small changes to one part of this behavior could make a menu close too early, fail to open, or interfere with another popup.
+
+### 6. Testing was mostly manual
+
+The repository has no automated test suite, build pipeline, or integration tests for the Zebar runtime. Static inspection and configuration parsing can catch some mistakes, but they cannot reliably verify:
+
+- Native window focus and z-order.
+- Dock reservation and maximized-window geometry.
+- Popup opening, closing, and dismissal.
+- Interactions between multiple cached widgets.
+- Windows API behavior on different hardware and Windows configurations.
+
+As a result, changes required repeated manual testing on the target machine. A successful check of one widget did not prove that the other windows still worked.
+
+### 7. The architecture did not meet the intended modularity goal
+
+The original direction was to evolve Canopy into a modular panel where optional features could be enabled or disabled independently. The existing Zebar widget pack did not provide the level of fault isolation needed for that goal.
+
+A failure or lifecycle issue in one area could affect the main bar or unrelated popup windows. Continuing to add features without first replacing or substantially redesigning that foundation would have increased complexity and regression risk.
+
+## Why development was frozen
+
+Canopy reached a functional experimental state, but the cost of maintaining it became disproportionate to the value of adding more features.
+
+The recurring pattern was:
+
+1. Implement or adjust one feature.
+2. Discover an unexpected effect on another window or on Windows desktop behavior.
+3. Investigate interactions across widgets, focus events, cached windows, and configuration.
+4. Revert or redesign the change.
+5. Restart Zebar and repeat manual checks to establish a working state.
+
+This was not an acceptable foundation for continued development. The project is therefore frozen rather than being extended on top of an architecture that has not demonstrated reliable component isolation.
+
+There is no planned restart date or active roadmap. The ideas in `TODO.md` are retained as historical notes, not promises of future implementation.
+
+## Lessons learned
+
+The main technical lessons from this experiment:
+
+- Design window ownership, focus, and lifecycle before adding more popup components.
+- Treat docked window dimensions as part of desktop layout, not just visual styling.
+- Keep tooltips and transient overlays from changing the geometry of the main dock.
+- Prefer explicit, testable communication contracts between windows.
+- Avoid assuming that separate widgets are automatically isolated.
+- Add automated tests or a reliable runtime test harness before growing the feature set.
+- Validate changes against the entire desktop experience, not only the widget being edited.
+- Consider a separate UI process or a more suitable application architecture when building a full desktop panel.
+
+## License
+
+No license is currently included in this repository. Making the repository public does not, by itself, grant permission to reuse, modify, or redistribute the code. All rights are reserved unless permission is granted separately.
+
+---
+
+Canopy was a useful experiment in customizing the Windows desktop with Zebar. This repository preserves the implementation and the lessons learned from it, even though active development has stopped.
