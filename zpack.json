@@ -33,7 +33,7 @@
         "shellCommands": [
           {
             "program": "powershell.exe",
-            "argsRegex": "^-NoProfile -NonInteractive -Command & \\\\(Join-Path \\\\$env:USERPROFILE '\\\\.glzr\\\\\\\\zebar\\\\\\\\Canopy\\\\\\\\wifi\\\\.ps1'\\\\) -Mode state$"
+            "argsRegex": "^-NoProfile -NonInteractive -Command & \\(Join-Path \\$env:USERPROFILE '\\.glzr\\\\zebar\\\\Canopy\\\\wifi\\.ps1'\\) -Mode state$"
           },
           {
             "program": "powershell.exe",
