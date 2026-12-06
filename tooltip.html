@@ -18,7 +18,6 @@
       let isVisible = false;
 
       async function hideTooltip() {
-        if (!isVisible) return;
         try {
           await widgetWindow.hide();
           isVisible = false;
